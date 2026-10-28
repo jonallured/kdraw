@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+cd "$(dirname "$0")/.."
+app=$(bin/build | tail -1)
+if [ $# -gt 0 ]; then open -a "$PWD/$app" "$@"; else open "$app"; fi
