@@ -78,6 +78,8 @@ public final class Editor {
         case .char(":"):
             commandText = ""
             mode = .command
+        case .char("u"): undo()
+        case .control("r"): redo()
         case .escape: break
         default: message = "\(key.notation) does nothing here"
         }
@@ -171,6 +173,22 @@ public final class Editor {
 
     func clamped(_ point: Point) -> Point {
         Point(min(max(point.x, 0), drawing.width), min(max(point.y, 0), drawing.height))
+    }
+
+    public var canUndo: Bool { history.canUndo || insert != nil }
+    public var canRedo: Bool { history.canRedo && insert == nil }
+
+    public func undo() {
+        finishInsert()
+        mode = .normal
+        message = history.undo() == nil ? "nothing to undo" : "undid"
+        cursor = clamped(cursor)
+    }
+
+    public func redo() {
+        guard insert == nil else { return }
+        message = history.redo() == nil ? "nothing to redo" : "redid"
+        cursor = clamped(cursor)
     }
 
     public var commandLine: String { mode == .command ? ":" + commandText : "" }
