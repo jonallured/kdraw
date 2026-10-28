@@ -23,6 +23,9 @@ public final class Editor {
     public private(set) var mode: Mode = .normal
     public private(set) var message: String?
     public private(set) var insert: InsertSession?
+    public private(set) var commandText = ""
+    public private(set) var showsGrid = true
+    public private(set) var showsHelp = false
 
     public init(history: History = History()) {
         self.history = history
@@ -42,10 +45,14 @@ public final class Editor {
 
     public func handle(_ key: Key) {
         message = nil
+        if showsHelp {
+            showsHelp = false
+            return
+        }
         switch mode {
         case .normal: normal(key)
         case .insert: inserting(key)
-        case .command: break
+        case .command: commanding(key)
         }
     }
 
@@ -68,6 +75,9 @@ public final class Editor {
                 return
             }
             startInsert(drawing.shapes[index], at: index)
+        case .char(":"):
+            commandText = ""
+            mode = .command
         case .escape: break
         default: message = "\(key.notation) does nothing here"
         }
@@ -161,6 +171,49 @@ public final class Editor {
 
     func clamped(_ point: Point) -> Point {
         Point(min(max(point.x, 0), drawing.width), min(max(point.y, 0), drawing.height))
+    }
+
+    public var commandLine: String { mode == .command ? ":" + commandText : "" }
+
+    func commanding(_ key: Key) {
+        switch key {
+        case .char(let c): commandText.append(c)
+        case .backspace:
+            if commandText.isEmpty { mode = .normal } else { commandText.removeLast() }
+        case .escape: mode = .normal
+        case .enter:
+            mode = .normal
+            run(commandText)
+        default: break
+        }
+    }
+
+    func run(_ text: String) {
+        let words = text.split(separator: " ").map(String.init)
+        guard let name = words.first else { return }
+        guard let command = Command(rawValue: name) else {
+            message = "\(name) isn't a command; :help lists them"
+            return
+        }
+        switch command {
+        case .help: showsHelp = true
+        case .grid: showsGrid.toggle()
+        case .canvas:
+            guard words.count == 2, let size = Editor.size(words[1]) else {
+                message = ":canvas needs a size like 600x400"
+                return
+            }
+            history.record(.canvas(width: size.0, height: size.1))
+            cursor = clamped(cursor)
+        }
+    }
+
+    static func size(_ text: String) -> (Double, Double)? {
+        let parts = text.split(separator: "x", omittingEmptySubsequences: false).map { Double($0) }
+        guard (1...2).contains(parts.count), let width = parts[0], let height = parts.last!,
+              width > 0, height > 0, width.isFinite, height.isFinite
+        else { return nil }
+        return (width.roundedToThousandths, height.roundedToThousandths)
     }
 
     public var status: String {
