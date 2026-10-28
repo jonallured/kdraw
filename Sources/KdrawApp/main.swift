@@ -1,3 +1,3 @@
 import KdrawKit
 
-print("kdraw \(Kdraw.formatVersion)")
+print(Drawing().width)
