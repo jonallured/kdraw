@@ -1,0 +1,225 @@
+import Foundation
+
+public struct FormatError: Error, Equatable, CustomStringConvertible {
+    public var file: String
+    public var path: String
+    public var problem: String
+
+    public init(_ file: String, _ path: String, _ problem: String) {
+        self.file = file
+        self.path = path
+        self.problem = problem
+    }
+
+    public var description: String { path.isEmpty ? "\(file): \(problem)" : "\(file): \(path): \(problem)" }
+}
+
+public struct Document: Equatable, Sendable {
+    public var drawing: Drawing
+    public var history: [Change]
+
+    public init(drawing: Drawing, history: [Change]) {
+        self.drawing = drawing
+        self.history = history
+    }
+}
+
+public enum Format {
+    public static let version = 1
+    public static let drawingFile = "drawing.json"
+    public static let changesFile = "changes.json"
+
+    public static func files(for document: Document) -> [String: Data] {
+        [
+            drawingFile: json([
+                "version": version,
+                "canvas": [document.drawing.width, document.drawing.height],
+                "shapes": document.drawing.shapes.map(object(for:)),
+            ]),
+            changesFile: json([
+                "version": version,
+                "history": document.history.map(object(for:)),
+            ]),
+        ]
+    }
+
+    static func json(_ object: [String: Any]) -> Data {
+        let data = try! JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
+        return data + Data("\n".utf8)
+    }
+
+    static func object(for shape: Shape) -> [String: Any] {
+        var object: [String: Any] = [
+            "type": shape.kind.rawValue,
+            "center": [shape.center.x, shape.center.y],
+            "rotation": shape.rotation,
+            "stroke": color(shape.style.stroke),
+            "strokeWidth": shape.style.strokeWidth,
+        ]
+        if shape.kind == .line {
+            object["length"] = shape.width
+        } else {
+            object["size"] = [shape.width, shape.height]
+            object["fill"] = color(shape.style.fill)
+        }
+        return object
+    }
+
+    static func object(for change: Change) -> [String: Any] {
+        switch change {
+        case .add(let shape): ["add": object(for: shape)]
+        case .update(let index, let shape): ["update": ["index": index, "shape": object(for: shape)]]
+        case .delete(let index): ["delete": index]
+        case .canvas(let width, let height): ["canvas": [width, height]]
+        }
+    }
+
+    static func color(_ color: Color?) -> String { color?.hex ?? "none" }
+
+    public static func document(from files: [String: Data]) throws(FormatError) -> Document {
+        let top = try fields(of: drawingFile, in: files, keys: ["version", "canvas", "shapes"])
+        let changes = try fields(of: changesFile, in: files, keys: ["version", "history"])
+        let canvas = try top.pair("canvas")
+        guard canvas.x > 0, canvas.y > 0 else { throw top.error("canvas", "must be more than 0 each way") }
+        let shapes = try top.list("shapes").enumerated().map { index, value throws(FormatError) in
+            try shape(from: Fields(value, in: drawingFile, at: "shapes[\(index)]"))
+        }
+        let history = try changes.list("history").enumerated().map { index, value throws(FormatError) in
+            try change(from: Fields(value, in: changesFile, at: "history[\(index)]"))
+        }
+        let drawing = Drawing(width: canvas.x, height: canvas.y, shapes: shapes)
+        let replayed: Drawing
+        do {
+            replayed = try History(saved: history).drawing
+        } catch {
+            throw FormatError(changesFile, "history[\(error.change)]", error.problem)
+        }
+        guard replayed == drawing else { throw changes.error("history", "doesn't replay to the drawing") }
+        return Document(drawing: drawing, history: history)
+    }
+
+    static func fields(of file: String, in files: [String: Data], keys: Set<String>) throws(FormatError) -> Fields {
+        guard let data = files[file] else { throw FormatError(file, "", "missing") }
+        guard let root = try? JSONSerialization.jsonObject(with: data) else { throw FormatError(file, "", "not JSON") }
+        let fields = try Fields(root, in: file, at: "")
+        guard try fields.number("version") == Double(version) else { throw fields.error("version", "must be \(version)") }
+        try fields.allow(keys)
+        return fields
+    }
+
+    static func shape(from fields: Fields) throws(FormatError) -> Shape {
+        let type = try fields.string("type")
+        guard let kind = ShapeKind(rawValue: type) else {
+            throw fields.error("type", "\"\(type)\" isn't a shape: \(ShapeKind.allCases.map(\.rawValue).joined(separator: ", "))")
+        }
+        let common = ["type", "center", "rotation", "stroke", "strokeWidth"]
+        try fields.allow(Set(common + (kind == .line ? ["length"] : ["size", "fill"])))
+        let center = try fields.pair("center")
+        let size = kind == .line ? Point(try fields.number("length"), 0) : try fields.pair("size")
+        guard size.x >= 0, size.y >= 0 else { throw fields.error(kind == .line ? "length" : "size", "can't be negative") }
+        let width = try fields.number("strokeWidth")
+        guard width >= 0 else { throw fields.error("strokeWidth", "can't be negative") }
+        let style = Style(fill: kind == .line ? nil : try fields.color("fill"), stroke: try fields.color("stroke"),
+                          strokeWidth: width)
+        return Shape(kind, center: center, width: size.x, height: size.y, rotation: try fields.number("rotation"), style: style)
+    }
+
+    static func change(from fields: Fields) throws(FormatError) -> Change {
+        guard fields.values.count == 1, let name = fields.values.keys.first else {
+            throw FormatError(fields.file, fields.path, "expected one of add, update, delete or canvas")
+        }
+        switch name {
+        case "add":
+            return .add(try shape(from: fields.fields(name)))
+        case "update":
+            let update = try fields.fields(name)
+            try update.allow(["index", "shape"])
+            return .update(index: try update.index("index"), shape: try shape(from: update.fields("shape")))
+        case "delete":
+            return .delete(index: try fields.index(name))
+        case "canvas":
+            let size = try fields.pair(name)
+            return .canvas(width: size.x, height: size.y)
+        default:
+            throw fields.error(name, "isn't a change: add, update, delete or canvas")
+        }
+    }
+
+    struct Fields {
+        let values: [String: Any]
+        let file: String
+        let path: String
+
+        init(_ value: Any, in file: String, at path: String) throws(FormatError) {
+            guard let values = value as? [String: Any] else { throw FormatError(file, path, "expected an object") }
+            self.values = values
+            self.file = file
+            self.path = path
+        }
+
+        func at(_ key: String) -> String { path.isEmpty ? key : "\(path).\(key)" }
+
+        func error(_ key: String, _ problem: String) -> FormatError { FormatError(file, at(key), problem) }
+
+        func allow(_ keys: Set<String>) throws(FormatError) {
+            if let unknown = values.keys.sorted().first(where: { !keys.contains($0) }) {
+                throw error(unknown, "unknown key")
+            }
+            if let missing = keys.sorted().first(where: { values[$0] == nil }) {
+                throw error(missing, "missing")
+            }
+        }
+
+        func value(_ key: String) throws(FormatError) -> Any {
+            guard let value = values[key] else { throw error(key, "missing") }
+            return value
+        }
+
+        func fields(_ key: String) throws(FormatError) -> Fields {
+            try Fields(try value(key), in: file, at: at(key))
+        }
+
+        func number(_ key: String) throws(FormatError) -> Double {
+            guard let number = Format.number(from: try value(key)) else { throw error(key, "expected a number") }
+            return number
+        }
+
+        func index(_ key: String) throws(FormatError) -> Int {
+            let number = try number(key)
+            guard number >= 0, number == number.rounded() else { throw error(key, "expected an index") }
+            return Int(number)
+        }
+
+        func string(_ key: String) throws(FormatError) -> String {
+            guard let string = try value(key) as? String else { throw error(key, "expected a string") }
+            return string
+        }
+
+        func list(_ key: String) throws(FormatError) -> [Any] {
+            guard let list = try value(key) as? [Any] else { throw error(key, "expected a list") }
+            return list
+        }
+
+        func pair(_ key: String) throws(FormatError) -> Point {
+            guard let list = try value(key) as? [Any], list.count == 2,
+                  let a = Format.number(from: list[0]), let b = Format.number(from: list[1])
+            else { throw error(key, "expected two numbers") }
+            return Point(a, b)
+        }
+
+        func color(_ key: String) throws(FormatError) -> Color? {
+            let text = try string(key)
+            if text == "none" { return nil }
+            guard let color = Color(hex: text) else {
+                throw error(key, "\"\(text)\" isn't a color: #rrggbb, #rrggbbaa or none")
+            }
+            return color
+        }
+    }
+
+    static func number(from value: Any) -> Double? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let double = number.doubleValue
+        return double.isFinite ? double : nil
+    }
+}

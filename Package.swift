@@ -5,6 +5,7 @@ let package = Package(
     name: "kdraw",
     platforms: [.macOS("27.0")],
     products: [
+        .library(name: "KdrawKit", targets: ["KdrawKit"]),
         .executable(name: "kdraw", targets: ["KdrawApp"]),
     ],
     targets: [
