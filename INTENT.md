@@ -37,3 +37,5 @@ Insert mode is where a shape is added or changed, with the same tools either way
 Exporting drawings to standard formats is done via macOS menus.
 
 Insert mode works on one shape at a time.
+
+All settings belong in a Settings window like typical macOS apps.
