@@ -1,0 +1,62 @@
+import CoreGraphics
+
+public enum Overlay {
+    static let accent = CGColor(srgbRed: 0.04, green: 0.45, blue: 0.95, alpha: 1)
+    static let cursorColor = CGColor(srgbRed: 0.95, green: 0.3, blue: 0.1, alpha: 1)
+
+    public static func draw(_ editor: Editor, in context: CGContext, unit: Double) {
+        let drawing = editor.screenDrawing
+        context.setFillColor(Color.white.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: drawing.width, height: drawing.height))
+        if editor.showsGrid { grid(drawing, in: context, unit: unit) }
+        Renderer.draw(drawing, in: context)
+        if let insert = editor.insert { inHand(insert.shape, in: context, unit: unit) }
+        cursor(editor.cursor, in: context, unit: unit)
+    }
+
+    static func grid(_ drawing: Drawing, in context: CGContext, unit: Double) {
+        for (step, gray) in [(10.0, 0.93), (50.0, 0.82)] {
+            context.setStrokeColor(CGColor(gray: gray, alpha: 1))
+            context.setLineWidth(unit)
+            for x in stride(from: step, to: drawing.width, by: step) {
+                context.move(to: CGPoint(x: x, y: 0))
+                context.addLine(to: CGPoint(x: x, y: drawing.height))
+            }
+            for y in stride(from: step, to: drawing.height, by: step) {
+                context.move(to: CGPoint(x: 0, y: y))
+                context.addLine(to: CGPoint(x: drawing.width, y: y))
+            }
+            context.strokePath()
+        }
+    }
+
+    static func inHand(_ shape: Shape, in context: CGContext, unit: Double) {
+        context.saveGState()
+        context.addPath(Renderer.path(for: shape))
+        context.setStrokeColor(accent)
+        context.setLineWidth(1.5 * unit)
+        context.setLineDash(phase: 0, lengths: [4 * unit, 3 * unit])
+        context.strokePath()
+        context.restoreGState()
+        for point in shape.corners {
+            let rect = CGRect(x: point.x - 2.5 * unit, y: point.y - 2.5 * unit, width: 5 * unit, height: 5 * unit)
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(rect)
+            context.setStrokeColor(accent)
+            context.setLineWidth(unit)
+            context.stroke(rect)
+        }
+    }
+
+    static func cursor(_ point: Point, in context: CGContext, unit: Double) {
+        let c = point.cgPoint
+        context.setStrokeColor(cursorColor)
+        context.setLineWidth(1.5 * unit)
+        for (dx, dy) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1)] {
+            context.move(to: CGPoint(x: c.x + dx * 4 * unit, y: c.y + dy * 4 * unit))
+            context.addLine(to: CGPoint(x: c.x + dx * 10 * unit, y: c.y + dy * 10 * unit))
+        }
+        context.strokePath()
+        context.strokeEllipse(in: CGRect(x: c.x - 2 * unit, y: c.y - 2 * unit, width: 4 * unit, height: 4 * unit))
+    }
+}
