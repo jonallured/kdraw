@@ -14,3 +14,11 @@ struct HelpTests {
         for word in ["move", "resize", "turn", "color", "outline", "delete"] { #expect(Help.text.contains(word)) }
     }
 }
+
+struct KeyDocsTests {
+    @Test func theKeysDocMatchesHelp() {
+        let rows = Help.sections.filter { ["NORMAL", "INSERT"].contains($0.title) }
+            .flatMap(\.rows).map { "\($0.keys): \($0.does)" }
+        #expect(rows == Docs.list("KEYS.md"))
+    }
+}
