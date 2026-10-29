@@ -14,6 +14,8 @@ final class DrawingWindowController: NSWindowController {
         super.init(window: window)
         shouldCascadeWindows = true
 
+        status.setAccessibilityIdentifier("status line")
+        commandLine.setAccessibilityIdentifier("command line")
         status.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

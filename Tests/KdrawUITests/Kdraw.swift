@@ -1,0 +1,68 @@
+import XCTest
+
+@MainActor
+struct Kdraw {
+    let app = XCUIApplication()
+    let folder: URL
+
+    init() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+    }
+
+    var window: XCUIElement { app.windows.element(boundBy: 0) }
+
+    var status: String { window.staticTexts["status line"].value as? String ?? "" }
+    var commandLine: String { window.staticTexts["command line"].value as? String ?? "" }
+
+    func type(_ text: String) { window.typeText(text) }
+    func escape() { window.typeKey(.escape, modifierFlags: []) }
+    func command(_ key: String, _ modifiers: XCUIElement.KeyModifierFlags = []) {
+        window.typeKey(key, modifierFlags: modifiers.union(.command))
+    }
+
+    func menu(_ title: String, _ item: String) -> XCUIElement {
+        app.menuBars.menuBarItems[title].menus.menuItems[item]
+    }
+
+    func choose(_ title: String, _ item: String) {
+        app.menuBars.menuBarItems[title].click()
+        menu(title, item).click()
+    }
+
+    func saveSheet(naming name: String) {
+        let sheet = window.sheets["save-panel"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.typeKey("g", modifierFlags: [.command, .shift])
+        XCTAssertTrue(sheet.textFields["PathTextField"].waitForExistence(timeout: 5))
+        sheet.typeText(folder.path + "\n")
+        let field = sheet.textFields["saveAsNameTextField"]
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText(name)
+        sheet.buttons["OKButton"].click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
+    func save(as name: String) {
+        command("s")
+        saveSheet(naming: name)
+        XCTAssertTrue(app.windows["\(name).kdraw"].waitForExistence(timeout: 5))
+    }
+
+    func json(_ name: String, _ file: String) throws -> [String: Any] {
+        let url = folder.appendingPathComponent("\(name).kdraw/\(file)")
+        let data = try Data(contentsOf: url)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    func shapes(in name: String) throws -> [[String: Any]] {
+        try XCTUnwrap(try json(name, "drawing.json")["shapes"] as? [[String: Any]])
+    }
+
+    func history(of name: String) throws -> [[String: Any]] {
+        try XCTUnwrap(try json(name, "changes.json")["history"] as? [[String: Any]])
+    }
+}

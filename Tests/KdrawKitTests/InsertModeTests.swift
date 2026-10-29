@@ -81,6 +81,12 @@ struct InsertModeTests {
         #expect(Editor().type("rx").history.changes.dropFirst().isEmpty)
     }
 
+    @Test func escWhileWaitingForAColorLetterCancelsTheColorChoiceAndStaysInInsertMode() {
+        let editor = Editor().type("rc<esc>")
+        #expect(editor.mode == .insert && editor.insert?.choosingColor == nil)
+        #expect(editor.screenDrawing == Editor().type("r").screenDrawing)
+    }
+
     @Test func aLetterOutsideThePaletteSaysSo() {
         #expect(Editor().type("rcz").status.hasSuffix("z isn't in the palette"))
     }

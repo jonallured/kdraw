@@ -30,7 +30,7 @@ A saved document's history ends at the current point on the timeline. Saving doe
 
 The change history holds only changes to the drawing. Moving the cursor and switching modes aren't changes, so each change carries everything it needs, such as where a shape goes.
 
-Esc always returns to normal mode.
+Esc always returns to normal mode, except while insert mode waits for a color letter, where it cancels the color choice and stays in insert mode.
 
 Insert mode is where a shape is added or changed, with the same tools either way. Leaving insert mode makes everything done in it one change.
 
