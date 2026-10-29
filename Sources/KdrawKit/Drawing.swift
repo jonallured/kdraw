@@ -78,14 +78,53 @@ public struct Shape: Equatable, Hashable, Sendable {
     }
 }
 
+public struct Layer: Equatable, Hashable, Sendable {
+    public static let firstName = "Layer 1"
+
+    public var name: String
+    public var hidden: Bool
+    public var shapes: [Shape]
+
+    public init(_ name: String, hidden: Bool = false, shapes: [Shape] = []) {
+        self.name = name
+        self.hidden = hidden
+        self.shapes = shapes
+    }
+}
+
+public struct Place: Equatable, Hashable, Sendable {
+    public var layer: Int
+    public var index: Int
+
+    public init(_ layer: Int, _ index: Int) {
+        self.layer = layer
+        self.index = index
+    }
+}
+
 public struct Drawing: Equatable, Hashable, Sendable {
     public var width: Double
     public var height: Double
-    public var shapes: [Shape]
+    public var layers: [Layer]
 
-    public init(width: Double = 0, height: Double = 0, shapes: [Shape] = []) {
+    public init(width: Double = 0, height: Double = 0, layers: [Layer] = []) {
         self.width = width
         self.height = height
-        self.shapes = shapes
+        self.layers = layers
+    }
+
+    public init(width: Double = 0, height: Double = 0, shapes: [Shape]) {
+        self.init(width: width, height: height, layers: [Layer(Layer.firstName, shapes: shapes)])
+    }
+
+    public var visibleShapes: [Shape] { layers.filter { !$0.hidden }.flatMap(\.shapes) }
+
+    public func contains(_ place: Place) -> Bool {
+        layers.indices.contains(place.layer) && layers[place.layer].shapes.indices.contains(place.index)
+    }
+
+    public subscript(place: Place) -> Shape {
+        get { layers[place.layer].shapes[place.index] }
+        set { layers[place.layer].shapes[place.index] = newValue }
     }
 }

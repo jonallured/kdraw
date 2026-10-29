@@ -25,7 +25,9 @@ public struct Document: Equatable, Sendable {
 }
 
 public enum Format {
-    public static let version = 1
+    public static let version = 2
+    static let changeNames = ["add", "update", "delete", "moveShape", "addLayer", "deleteLayer", "moveLayer",
+                              "renameLayer", "hideLayer", "canvas"]
     public static let drawingFile = "drawing.json"
     public static let changesFile = "changes.json"
 
@@ -34,7 +36,7 @@ public enum Format {
             drawingFile: json([
                 "version": version,
                 "canvas": [document.drawing.width, document.drawing.height],
-                "shapes": document.drawing.shapes.map(object(for:)),
+                "layers": document.drawing.layers.map(object(for:)),
             ]),
             changesFile: json([
                 "version": version,
@@ -65,11 +67,23 @@ public enum Format {
         return object
     }
 
+    static func object(for layer: Layer) -> [String: Any] {
+        ["name": layer.name, "hidden": layer.hidden, "shapes": layer.shapes.map(object(for:))]
+    }
+
+    static func object(for place: Place) -> [Int] { [place.layer, place.index] }
+
     static func object(for change: Change) -> [String: Any] {
         switch change {
-        case .add(let shape): ["add": object(for: shape)]
-        case .update(let index, let shape): ["update": ["index": index, "shape": object(for: shape)]]
-        case .delete(let index): ["delete": index]
+        case .add(let shape, let layer): ["add": ["layer": layer, "shape": object(for: shape)]]
+        case .update(let place, let shape): ["update": ["at": object(for: place), "shape": object(for: shape)]]
+        case .delete(let place): ["delete": object(for: place)]
+        case .moveShape(let from, let to): ["moveShape": ["from": object(for: from), "to": object(for: to)]]
+        case .addLayer(let index, let name): ["addLayer": ["index": index, "name": name]]
+        case .deleteLayer(let index): ["deleteLayer": index]
+        case .moveLayer(let from, let to): ["moveLayer": ["from": from, "to": to]]
+        case .renameLayer(let index, let name): ["renameLayer": ["index": index, "name": name]]
+        case .hideLayer(let index, let hidden): ["hideLayer": ["index": index, "hidden": hidden]]
         case .canvas(let width, let height): ["canvas": [width, height]]
         }
     }
@@ -77,17 +91,18 @@ public enum Format {
     static func color(_ color: Color?) -> String { color?.hex ?? "none" }
 
     public static func document(from files: [String: Data]) throws(FormatError) -> Document {
-        let top = try fields(of: drawingFile, in: files, keys: ["version", "canvas", "shapes"])
+        let top = try fields(of: drawingFile, in: files, keys: ["version", "canvas", "layers"])
         let changes = try fields(of: changesFile, in: files, keys: ["version", "history"])
         let canvas = try top.pair("canvas")
         guard canvas.x > 0, canvas.y > 0 else { throw top.error("canvas", "must be more than 0 each way") }
-        let shapes = try top.list("shapes").enumerated().map { index, value throws(FormatError) in
-            try shape(from: Fields(value, in: drawingFile, at: "shapes[\(index)]"))
+        let layers = try top.list("layers").enumerated().map { index, value throws(FormatError) in
+            try layer(from: Fields(value, in: drawingFile, at: "layers[\(index)]"))
         }
+        guard !layers.isEmpty else { throw top.error("layers", "must have at least one layer") }
         let history = try changes.list("history").enumerated().map { index, value throws(FormatError) in
             try change(from: Fields(value, in: changesFile, at: "history[\(index)]"))
         }
-        let drawing = Drawing(width: canvas.x, height: canvas.y, shapes: shapes)
+        let drawing = Drawing(width: canvas.x, height: canvas.y, layers: layers)
         let replayed: Drawing
         do {
             replayed = try History(saved: history).drawing
@@ -105,6 +120,14 @@ public enum Format {
         guard try fields.number("version") == Double(version) else { throw fields.error("version", "must be \(version)") }
         try fields.allow(keys)
         return fields
+    }
+
+    static func layer(from fields: Fields) throws(FormatError) -> Layer {
+        try fields.allow(["name", "hidden", "shapes"])
+        let shapes = try fields.list("shapes").enumerated().map { index, value throws(FormatError) in
+            try shape(from: Fields(value, in: fields.file, at: fields.at("shapes[\(index)]")))
+        }
+        return Layer(try fields.name("name"), hidden: try fields.bool("hidden"), shapes: shapes)
     }
 
     static func shape(from fields: Fields) throws(FormatError) -> Shape {
@@ -126,22 +149,46 @@ public enum Format {
 
     static func change(from fields: Fields) throws(FormatError) -> Change {
         guard fields.values.count == 1, let name = fields.values.keys.first else {
-            throw FormatError(fields.file, fields.path, "expected one of add, update, delete or canvas")
+            throw FormatError(fields.file, fields.path, "expected one of \(changeNames.joined(separator: ", "))")
         }
         switch name {
         case "add":
-            return .add(try shape(from: fields.fields(name)))
+            let add = try fields.fields(name)
+            try add.allow(["layer", "shape"])
+            return .add(try shape(from: add.fields("shape")), layer: try add.index("layer"))
         case "update":
             let update = try fields.fields(name)
-            try update.allow(["index", "shape"])
-            return .update(index: try update.index("index"), shape: try shape(from: update.fields("shape")))
+            try update.allow(["at", "shape"])
+            return .update(try update.place("at"), shape: try shape(from: update.fields("shape")))
         case "delete":
-            return .delete(index: try fields.index(name))
+            return .delete(try fields.place(name))
+        case "moveShape":
+            let move = try fields.fields(name)
+            try move.allow(["from", "to"])
+            return .moveShape(from: try move.place("from"), to: try move.place("to"))
+        case "addLayer":
+            let add = try fields.fields(name)
+            try add.allow(["index", "name"])
+            return .addLayer(at: try add.index("index"), name: try add.name("name"))
+        case "deleteLayer":
+            return .deleteLayer(try fields.index(name))
+        case "moveLayer":
+            let move = try fields.fields(name)
+            try move.allow(["from", "to"])
+            return .moveLayer(from: try move.index("from"), to: try move.index("to"))
+        case "renameLayer":
+            let rename = try fields.fields(name)
+            try rename.allow(["index", "name"])
+            return .renameLayer(try rename.index("index"), name: try rename.name("name"))
+        case "hideLayer":
+            let hide = try fields.fields(name)
+            try hide.allow(["index", "hidden"])
+            return .hideLayer(try hide.index("index"), hidden: try hide.bool("hidden"))
         case "canvas":
             let size = try fields.pair(name)
             return .canvas(width: size.x, height: size.y)
         default:
-            throw fields.error(name, "isn't a change: add, update, delete or canvas")
+            throw fields.error(name, "isn't a change: \(changeNames.joined(separator: ", "))")
         }
     }
 
@@ -193,6 +240,27 @@ public enum Format {
         func string(_ key: String) throws(FormatError) -> String {
             guard let string = try value(key) as? String else { throw error(key, "expected a string") }
             return string
+        }
+
+        func name(_ key: String) throws(FormatError) -> String {
+            let name = try string(key)
+            guard !name.isEmpty else { throw error(key, "can't be empty") }
+            return name
+        }
+
+        func bool(_ key: String) throws(FormatError) -> Bool {
+            guard let number = try value(key) as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
+                throw error(key, "expected true or false")
+            }
+            return number.boolValue
+        }
+
+        func place(_ key: String) throws(FormatError) -> Place {
+            guard let list = try value(key) as? [Any], list.count == 2,
+                  let layer = Format.number(from: list[0]), let index = Format.number(from: list[1]),
+                  layer >= 0, index >= 0, layer == layer.rounded(), index == index.rounded()
+            else { throw error(key, "expected a layer and an index") }
+            return Place(Int(layer), Int(index))
         }
 
         func list(_ key: String) throws(FormatError) -> [Any] {

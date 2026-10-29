@@ -48,10 +48,10 @@ final class UndoTests: XCTestCase {
         kdraw.escape()
         kdraw.type("u")
         kdraw.save(as: "timeline")
-        XCTAssertEqual(try kdraw.history(of: "timeline").count, 2)
+        XCTAssertEqual(try kdraw.history(of: "timeline").count, 3)
         kdraw.choose("Edit", "Redo")
         kdraw.command("s")
-        XCTAssertEqual(try kdraw.history(of: "timeline").count, 3)
+        XCTAssertEqual(try kdraw.history(of: "timeline").count, 4)
         XCTAssertEqual(try kdraw.shapes(in: "timeline").count, 2)
     }
 

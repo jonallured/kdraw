@@ -4,23 +4,23 @@ import Testing
 struct UndoTests {
     @Test func uUndoesAndControlRRedoes() {
         let editor = Editor().type("r<esc>o<esc>u")
-        #expect(editor.drawing.shapes.map(\.kind) == [.rectangle])
+        #expect(editor.drawing.visibleShapes.map(\.kind) == [.rectangle])
         #expect(editor.status.hasSuffix("undid"))
         editor.type("<C-r>")
-        #expect(editor.drawing.shapes.map(\.kind) == [.rectangle, .oval])
+        #expect(editor.drawing.visibleShapes.map(\.kind) == [.rectangle, .oval])
         #expect(editor.type("<C-r>").status.hasSuffix("nothing to redo"))
         #expect(Editor().type("u").status.hasSuffix("nothing to undo"))
     }
 
     @Test func undoingAnInsertUndoesAllOfIt() {
         let editor = Editor().type("r<esc>illcr]<esc>u")
-        #expect(editor.drawing.shapes == [Shape(.rectangle, center: Point(200, 200), width: 100, height: 60)])
+        #expect(editor.drawing.visibleShapes == [Shape(.rectangle, center: Point(200, 200), width: 100, height: 60)])
     }
 
     @Test func undoInInsertModeFinishesTheShapeThenUndoesIt() {
         let editor = Editor().type("rll")
         editor.undo()
-        #expect(editor.mode == .normal && editor.drawing.shapes.isEmpty && editor.canRedo)
+        #expect(editor.mode == .normal && editor.drawing.visibleShapes.isEmpty && editor.canRedo)
     }
 
     @Test func aNewChangeAfterUndoMeansNoRedo() {
@@ -46,7 +46,8 @@ struct UndoTests {
 
     @Test func replayingTheHistoryAlwaysGivesTheDrawing() throws {
         let keys = ["h", "j", "k", "l", "H", "L", "r", "o", "-", "i", "<esc>", "<esc>", "m", "s", "t",
-                    "c", "C", "r", "b", "n", "[", "]", "x", "u", "<C-r>", ":canvas 300x500<cr>", ":grid<cr>"]
+                    "c", "C", "r", "b", "n", "[", "]", "x", "u", "<C-r>", ":canvas 300x500<cr>", ":grid<cr>",
+                    "<tab>", "a", "z", "J", "K", "R", "sky<cr>", ":layers<cr>"]
         var random = SplitMix(state: 2026_10_28)
         for run in 0..<300 {
             let editor = Editor()

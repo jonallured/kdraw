@@ -20,6 +20,12 @@ struct Kdraw {
 
     func type(_ text: String) { window.typeText(text) }
     func escape() { window.typeKey(.escape, modifierFlags: []) }
+    func tab() { window.typeKey(.tab, modifierFlags: []) }
+
+    var drawer: XCUIElement { window.groups["layers drawer"] }
+    var rows: [String] {
+        window.staticTexts.matching(identifier: "layers row").allElementsBoundByIndex.map { $0.value as? String ?? "" }
+    }
     func command(_ key: String, _ modifiers: XCUIElement.KeyModifierFlags = []) {
         window.typeKey(key, modifierFlags: modifiers.union(.command))
     }
@@ -58,8 +64,12 @@ struct Kdraw {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    func layers(in name: String) throws -> [[String: Any]] {
+        try XCTUnwrap(try json(name, "drawing.json")["layers"] as? [[String: Any]])
+    }
+
     func shapes(in name: String) throws -> [[String: Any]] {
-        try XCTUnwrap(try json(name, "drawing.json")["shapes"] as? [[String: Any]])
+        try layers(in: name).flatMap { try XCTUnwrap($0["shapes"] as? [[String: Any]]) }
     }
 
     func history(of name: String) throws -> [[String: Any]] {

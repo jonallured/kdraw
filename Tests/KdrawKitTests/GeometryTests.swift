@@ -31,8 +31,8 @@ struct GeometryTests {
 
     @Test func theTopShapeUnderAPointIsFound() {
         let drawing = Drawing(shapes: [box, Shape(.oval, center: Point(55, 50), width: 10, height: 10)])
-        #expect(drawing.topShape(at: Point(55, 50)) == 1)
-        #expect(drawing.topShape(at: Point(42, 50)) == 0)
+        #expect(drawing.topShape(at: Point(55, 50)) == Place(0, 1))
+        #expect(drawing.topShape(at: Point(42, 50)) == Place(0, 0))
         #expect(drawing.topShape(at: Point(90, 90)) == nil)
     }
 

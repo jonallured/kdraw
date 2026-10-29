@@ -25,7 +25,7 @@ struct CommandModeTests {
     @Test func canvasSetsTheSizeAsAChange() {
         let editor = Editor().type("9l:canvas 100x50<cr>")
         #expect(editor.drawing.width == 100 && editor.drawing.height == 50)
-        #expect(editor.history.changes.dropFirst() == [.canvas(width: 100, height: 50)])
+        #expect(editor.changesMade == [.canvas(width: 100, height: 50)])
         #expect(editor.cursor == Point(100, 50))
         #expect(Editor().type(":canvas 250<cr>").drawing.width == 250)
         #expect(Editor().type(":canvas big<cr>").status.hasSuffix(":canvas needs a size like 600x400"))
@@ -33,7 +33,7 @@ struct CommandModeTests {
 
     @Test func gridTogglesAndIsntAChange() {
         let editor = Editor().type(":grid<cr>")
-        #expect(!editor.showsGrid && editor.history.changes.dropFirst().isEmpty)
+        #expect(!editor.showsGrid && editor.changesMade.isEmpty)
     }
 
     @Test func helpShowsUntilTheNextKey() {

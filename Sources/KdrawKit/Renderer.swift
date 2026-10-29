@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 public enum Renderer {
     public static func draw(_ drawing: Drawing, in context: CGContext) {
-        for shape in drawing.shapes { draw(shape, in: context) }
+        for shape in drawing.visibleShapes { draw(shape, in: context) }
     }
 
     public static func draw(_ shape: Shape, in context: CGContext) {

@@ -3,6 +3,9 @@ import KdrawKit
 
 final class DrawingWindowController: NSWindowController {
     let canvas: CanvasView
+    let drawer = DrawerView()
+    var canvasBesideDrawer: NSLayoutConstraint!
+    var canvasAtEdge: NSLayoutConstraint!
     let status = NSTextField(labelWithString: "")
     let commandLine = NSTextField(labelWithString: "")
 
@@ -27,10 +30,27 @@ final class DrawingWindowController: NSWindowController {
         commandBar.wantsLayer = true
         commandBar.layer?.backgroundColor = NSColor.black.cgColor
 
-        let stack = NSStackView(views: [canvas, statusBar, commandBar])
+        let document = NSView()
+        document.translatesAutoresizingMaskIntoConstraints = false
+        canvas.translatesAutoresizingMaskIntoConstraints = false
+        document.addSubview(drawer)
+        document.addSubview(canvas)
+        canvasBesideDrawer = canvas.leadingAnchor.constraint(equalTo: drawer.trailingAnchor)
+        canvasAtEdge = canvas.leadingAnchor.constraint(equalTo: document.leadingAnchor)
+        NSLayoutConstraint.activate([
+            drawer.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            drawer.topAnchor.constraint(equalTo: document.topAnchor),
+            drawer.bottomAnchor.constraint(equalTo: document.bottomAnchor),
+            canvas.trailingAnchor.constraint(equalTo: document.trailingAnchor),
+            canvas.topAnchor.constraint(equalTo: document.topAnchor),
+            canvas.bottomAnchor.constraint(equalTo: document.bottomAnchor),
+            canvasAtEdge,
+        ])
+
+        let stack = NSStackView(views: [document, statusBar, commandBar])
         stack.orientation = .vertical
         stack.spacing = 0
-        for view in [statusBar, commandBar, canvas] {
+        for view in [statusBar, commandBar, document] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         window.contentView = stack
@@ -58,6 +78,10 @@ final class DrawingWindowController: NSWindowController {
     func refresh() {
         status.stringValue = canvas.editor.status
         commandLine.stringValue = canvas.editor.commandLine
+        drawer.refresh(canvas.editor)
+        let (off, on) = drawer.isHidden ? (canvasBesideDrawer!, canvasAtEdge!) : (canvasAtEdge!, canvasBesideDrawer!)
+        off.isActive = false
+        on.isActive = true
         canvas.refresh()
     }
 }

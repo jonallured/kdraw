@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Mode: String, CaseIterable, Sendable {
-    case normal, command, insert
+    case normal, command, insert, layers
 
     public var name: String { rawValue.uppercased() }
 }
@@ -10,7 +10,13 @@ public enum Tool: String, CaseIterable, Sendable {
     case color, outlineWidth = "outline width", resize, turn, move, delete
 }
 
+public enum Row: Equatable, Hashable, Sendable {
+    case layer(Int)
+    case shape(Place)
+}
+
 public struct InsertSession: Equatable, Sendable {
+    public var layer: Int
     public var index: Int?
     public var shape: Shape
     public var tool: Tool = .move
@@ -26,6 +32,10 @@ public final class Editor {
     public private(set) var commandText = ""
     public private(set) var showsGrid = true
     public private(set) var showsHelp = false
+    public private(set) var showsLayers = false
+    public private(set) var currentLayer = 0
+    public private(set) var selectedShape: Int?
+    var commandReturn = Mode.normal
 
     public init(history: History = History()) {
         self.history = history
@@ -39,7 +49,11 @@ public final class Editor {
     public var screenDrawing: Drawing {
         guard let insert else { return drawing }
         var screen = drawing
-        if let index = insert.index { screen.shapes[index] = insert.shape } else { screen.shapes.append(insert.shape) }
+        if let index = insert.index {
+            screen[Place(insert.layer, index)] = insert.shape
+        } else {
+            screen.layers[insert.layer].shapes.append(insert.shape)
+        }
         return screen
     }
 
@@ -53,6 +67,7 @@ public final class Editor {
         case .normal: normal(key)
         case .insert: inserting(key)
         case .command: commanding(key)
+        case .layers: layering(key)
         }
     }
 
@@ -70,14 +85,15 @@ public final class Editor {
         case .char("o"): startInsert(Shape(.oval, center: cursor, width: 80, height: 80))
         case .char("-"): startInsert(Shape(.line, center: cursor, width: 100))
         case .char("i"):
-            guard let index = drawing.topShape(at: cursor) else {
+            guard let place = drawing.topShape(at: cursor) else {
                 message = "nothing under the cursor"
                 return
             }
-            startInsert(drawing.shapes[index], at: index)
-        case .char(":"):
-            commandText = ""
-            mode = .command
+            startInsert(drawing[place], at: place)
+        case .char(":"): startCommand()
+        case .tab:
+            showsLayers = true
+            mode = .layers
         case .char("u"): undo()
         case .control("r"): redo()
         case .escape: break
@@ -85,8 +101,15 @@ public final class Editor {
         }
     }
 
-    func startInsert(_ shape: Shape, at index: Int? = nil) {
-        insert = InsertSession(index: index, shape: shape)
+    func startInsert(_ shape: Shape, at place: Place? = nil) {
+        let layer = place?.layer ?? currentLayer
+        guard !drawing.layers[layer].hidden else {
+            message = "\(drawing.layers[layer].name) is hidden"
+            return
+        }
+        insert = InsertSession(layer: layer, index: place?.index, shape: shape)
+        currentLayer = layer
+        selectedShape = place?.index ?? drawing.layers[layer].shapes.count
         mode = .insert
     }
 
@@ -150,11 +173,138 @@ public final class Editor {
         mode = .normal
         let change: Change? = switch (session.index, deleting) {
         case (nil, true): nil
-        case (nil, false): .add(session.shape)
-        case (let index?, true): .delete(index: index)
-        case (let index?, false): .update(index: index, shape: session.shape)
+        case (nil, false): .add(session.shape, layer: session.layer)
+        case (let index?, true): .delete(Place(session.layer, index))
+        case (let index?, false): .update(Place(session.layer, index), shape: session.shape)
         }
         if let change { history.record(change) }
+        settle()
+    }
+
+    func settle() {
+        currentLayer = min(currentLayer, drawing.layers.count - 1)
+        let count = drawing.layers[currentLayer].shapes.count
+        selectedShape = selectedShape.flatMap { count == 0 ? nil : min($0, count - 1) }
+        cursor = clamped(cursor)
+    }
+
+    public var rows: [Row] {
+        let drawing = screenDrawing
+        return drawing.layers.indices.reversed().flatMap { layer in
+            [Row.layer(layer)] + drawing.layers[layer].shapes.indices.reversed().map { Row.shape(Place(layer, $0)) }
+        }
+    }
+
+    public var selection: Row { selectedShape.map { .shape(Place(currentLayer, $0)) } ?? .layer(currentLayer) }
+
+    public func title(of row: Row) -> String {
+        let drawing = screenDrawing
+        switch row {
+        case .layer(let index):
+            let layer = drawing.layers[index]
+            return layer.hidden ? "\(layer.name) (hidden)" : layer.name
+        case .shape(let place):
+            return Editor.describe(drawing[place])
+        }
+    }
+
+    func layering(_ key: Key) {
+        switch key {
+        case .char("j"), .arrow(.down, shifted: false): select(rows.firstIndex(of: selection)! + 1)
+        case .char("k"), .arrow(.up, shifted: false): select(rows.firstIndex(of: selection)! - 1)
+        case .char("J"), .arrow(.down, shifted: true): shiftSelection(up: false)
+        case .char("K"), .arrow(.up, shifted: true): shiftSelection(up: true)
+        case .char("a"): addLayer()
+        case .char("x"): deleteSelection()
+        case .char("z"): history.record(.hideLayer(currentLayer, hidden: !drawing.layers[currentLayer].hidden))
+        case .char("R"): startCommand(with: "name ")
+        case .char(":"): startCommand()
+        case .char("i"):
+            guard case .shape(let place) = selection else {
+                message = "i changes a shape; pick one with j k"
+                return
+            }
+            cursor = clamped(drawing[place].center)
+            startInsert(drawing[place], at: place)
+        case .char("u"): undo()
+        case .control("r"): redo()
+        case .escape, .tab: mode = .normal
+        default: message = "\(key.notation) does nothing here"
+        }
+    }
+
+    func select(_ index: Int) {
+        let rows = rows
+        switch rows[min(max(index, 0), rows.count - 1)] {
+        case .layer(let layer):
+            currentLayer = layer
+            selectedShape = nil
+        case .shape(let place):
+            currentLayer = place.layer
+            selectedShape = place.index
+        }
+    }
+
+    func shiftSelection(up: Bool) {
+        let layers = drawing.layers
+        switch selection {
+        case .layer(let index):
+            let target = up ? index + 1 : index - 1
+            guard layers.indices.contains(target) else {
+                message = up ? "already at the top" : "already at the bottom"
+                return
+            }
+            history.record(.moveLayer(from: index, to: target))
+            currentLayer = target
+        case .shape(let place):
+            let target: Place
+            if up {
+                if place.index + 1 < layers[place.layer].shapes.count {
+                    target = Place(place.layer, place.index + 1)
+                } else if place.layer + 1 < layers.count {
+                    target = Place(place.layer + 1, 0)
+                } else {
+                    message = "already at the top"
+                    return
+                }
+            } else {
+                if place.index > 0 {
+                    target = Place(place.layer, place.index - 1)
+                } else if place.layer > 0 {
+                    target = Place(place.layer - 1, layers[place.layer - 1].shapes.count)
+                } else {
+                    message = "already at the bottom"
+                    return
+                }
+            }
+            history.record(.moveShape(from: place, to: target))
+            currentLayer = target.layer
+            selectedShape = target.index
+        }
+    }
+
+    func addLayer() {
+        let names = Set(drawing.layers.map(\.name))
+        let number = ((drawing.layers.count + 1)...).first { !names.contains("Layer \($0)") }!
+        history.record(.addLayer(at: currentLayer + 1, name: "Layer \(number)"))
+        currentLayer += 1
+        selectedShape = nil
+    }
+
+    func deleteSelection() {
+        switch selection {
+        case .layer(let index):
+            guard drawing.layers.count > 1 else {
+                message = "a drawing always has a layer"
+                return
+            }
+            history.record(.deleteLayer(index))
+            currentLayer = max(index - 1, 0)
+            selectedShape = nil
+        case .shape(let place):
+            history.record(.delete(place))
+            selectedShape = place.index > 0 ? place.index - 1 : (drawing.layers[place.layer].shapes.isEmpty ? nil : 0)
+        }
     }
 
     static func step(_ key: Key) -> Point? {
@@ -180,27 +330,33 @@ public final class Editor {
 
     public func undo() {
         finishInsert()
-        mode = .normal
+        if mode != .layers { mode = .normal }
         message = history.undo() == nil ? "nothing to undo" : "undid"
-        cursor = clamped(cursor)
+        settle()
     }
 
     public func redo() {
         guard insert == nil else { return }
         message = history.redo() == nil ? "nothing to redo" : "redid"
-        cursor = clamped(cursor)
+        settle()
     }
 
     public var commandLine: String { mode == .command ? ":" + commandText : "" }
+
+    func startCommand(with text: String = "") {
+        commandText = text
+        commandReturn = mode
+        mode = .command
+    }
 
     func commanding(_ key: Key) {
         switch key {
         case .char(let c): commandText.append(c)
         case .backspace:
-            if commandText.isEmpty { mode = .normal } else { commandText.removeLast() }
+            if commandText.isEmpty { mode = commandReturn } else { commandText.removeLast() }
         case .escape: mode = .normal
         case .enter:
-            mode = .normal
+            mode = commandReturn
             run(commandText)
         default: break
         }
@@ -216,13 +372,23 @@ public final class Editor {
         switch command {
         case .help: showsHelp = true
         case .grid: showsGrid.toggle()
+        case .layers:
+            showsLayers.toggle()
+            if !showsLayers && mode == .layers { mode = .normal }
+        case .name:
+            let name = text.drop { $0 != " " }.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else {
+                message = ":name needs a name like :name sky"
+                return
+            }
+            history.record(.renameLayer(currentLayer, name: name))
         case .canvas:
             guard words.count == 2, let size = Editor.size(words[1]) else {
                 message = ":canvas needs a size like 600x400"
                 return
             }
             history.record(.canvas(width: size.0, height: size.1))
-            cursor = clamped(cursor)
+            settle()
         }
     }
 
@@ -239,6 +405,12 @@ public final class Editor {
         if let insert {
             parts[0] += " \(insert.choosingColor.map { $0 ? "fill" : "outline" } ?? insert.tool.rawValue)"
             parts.append(Editor.describe(insert.shape))
+        }
+        if mode == .layers {
+            switch selection {
+            case .layer: parts.append(title(of: selection))
+            case .shape(let place): parts.append("\(title(of: selection)) on \(drawing.layers[place.layer].name)")
+            }
         }
         if let message { parts.append(message) }
         return parts.joined(separator: "  ·  ")

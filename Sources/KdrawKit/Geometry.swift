@@ -69,7 +69,12 @@ extension Shape {
 }
 
 extension Drawing {
-    public func topShape(at point: Point) -> Int? {
-        shapes.indices.last { shapes[$0].contains(point) }
+    public func topShape(at point: Point) -> Place? {
+        for layer in layers.indices.reversed() where !layers[layer].hidden {
+            if let index = layers[layer].shapes.indices.last(where: { layers[layer].shapes[$0].contains(point) }) {
+                return Place(layer, index)
+            }
+        }
+        return nil
     }
 }

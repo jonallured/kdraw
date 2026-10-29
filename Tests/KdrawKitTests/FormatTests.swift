@@ -12,8 +12,13 @@ struct FormatTests {
 
     func document() -> KdrawKit.Document {
         var history = History()
-        for shape in shapes { history.record(.add(shape)) }
+        for shape in shapes { history.record(.add(shape, layer: 0)) }
         history.record(.canvas(width: 300, height: 250))
+        for change: Change in [
+            .addLayer(at: 1, name: "sky"), .moveShape(from: Place(0, 1), to: Place(1, 0)), .hideLayer(0, hidden: true),
+            .renameLayer(0, name: "ground"), .addLayer(at: 0, name: "gone"), .moveLayer(from: 0, to: 2),
+            .deleteLayer(2), .update(Place(1, 0), shape: shapes[0]),
+        ] { history.record(change) }
         return KdrawKit.Document(drawing: history.drawing, history: history.saved)
     }
 
@@ -27,10 +32,10 @@ struct FormatTests {
         let files = Format.files(for: document())
         #expect(Set(files.keys) == ["drawing.json", "changes.json"])
         let drawing = try #require(JSONSerialization.jsonObject(with: files["drawing.json"]!) as? [String: Any])
-        #expect(Set(drawing.keys) == ["version", "canvas", "shapes"])
+        #expect(Set(drawing.keys) == ["version", "canvas", "layers"])
         let changes = try #require(JSONSerialization.jsonObject(with: files["changes.json"]!) as? [String: Any])
         #expect(Set(changes.keys) == ["version", "history"])
-        #expect((changes["history"] as? [Any])?.count == 5)
+        #expect((changes["history"] as? [Any])?.count == 14)
     }
 
     @Test func otherFilesInADocumentAreIgnored() throws {
@@ -41,32 +46,52 @@ struct FormatTests {
 
     @Test func aHistoryThatDoesntReplayToTheDrawingIsRefused() {
         var document = document()
-        document.drawing.shapes.removeLast()
+        document.drawing.layers[0].shapes.removeLast()
         #expect(throws: FormatError("changes.json", "history", "doesn't replay to the drawing")) {
             try Format.document(from: Format.files(for: document))
         }
     }
 
-    static let drawing = #"{"version": 1, "canvas": [400, 400], "shapes": []}"#
-    static let changes = #"{"version": 1, "history": [{"canvas": [400, 400]}]}"#
+    static let layers = #""layers": [{"name": "Layer 1", "hidden": false, "shapes": []}]"#
+    static let drawing = #"{"version": 2, "canvas": [400, 400], "# + layers + "}"
+    static let start = #"{"canvas": [400, 400]}, {"addLayer": {"index": 0, "name": "Layer 1"}}"#
+    static let changes = #"{"version": 2, "history": ["# + start + "]}"
+    static let rectangle = #"{"type": "rectangle", "center": [0, 0], "size": [1, 1], "rotation": 0, "fill": "none", "stroke": "none", "strokeWidth": 1}"#
 
     static let badFiles: [(String?, String?, String)] = [
         (nil, changes, "drawing.json: missing"),
         (drawing, nil, "changes.json: missing"),
         ("nope", changes, "drawing.json: not JSON"),
         ("[]", changes, "drawing.json: expected an object"),
-        (#"{"version": 2, "canvas": [400, 400], "shapes": [], "zoom": 2}"#, changes, "drawing.json: version: must be 1"),
-        (drawing, #"{"version": 2, "history": []}"#, "changes.json: version: must be 1"),
-        (#"{"version": 1, "canvas": [400, 400]}"#, changes, "drawing.json: shapes: missing"),
-        (#"{"version": 1, "canvas": [400, 400], "shapes": [], "zoom": 2}"#, changes, "drawing.json: zoom: unknown key"),
-        (#"{"version": 1, "canvas": [0, 400], "shapes": []}"#, changes, "drawing.json: canvas: must be more than 0 each way"),
-        (drawing, #"{"version": 1, "history": [{"add": {"type": "star"}}]}"#,
-         #"changes.json: history[0].add.type: "star" isn't a shape: line, rectangle, oval"#),
-        (drawing, #"{"version": 1, "history": [{"move": 0}]}"#,
-         "changes.json: history[0].move: isn't a change: add, update, delete or canvas"),
-        (drawing, #"{"version": 1, "history": []}"#, "changes.json: history[0]: must be a canvas change"),
-        (drawing, #"{"version": 1, "history": [{"canvas": [400, 400]}, {"delete": 0}]}"#,
-         "changes.json: history[1]: can't be applied to the drawing before it"),
+        (#"{"version": 1, "canvas": [400, 400], "shapes": []}"#, changes, "drawing.json: version: must be 2"),
+        (drawing, #"{"version": 1, "history": []}"#, "changes.json: version: must be 2"),
+        (#"{"version": 2, "canvas": [400, 400]}"#, changes, "drawing.json: layers: missing"),
+        (#"{"version": 2, "canvas": [400, 400], "# + layers + #", "zoom": 2}"#, changes, "drawing.json: zoom: unknown key"),
+        (#"{"version": 2, "canvas": [0, 400], "# + layers + "}", changes, "drawing.json: canvas: must be more than 0 each way"),
+        (#"{"version": 2, "canvas": [400, 400], "layers": []}"#, changes, "drawing.json: layers: must have at least one layer"),
+        (#"{"version": 2, "canvas": [400, 400], "layers": [{"name": "", "hidden": false, "shapes": []}]}"#, changes,
+         "drawing.json: layers[0].name: can't be empty"),
+        (#"{"version": 2, "canvas": [400, 400], "layers": [{"name": "a", "hidden": 0, "shapes": []}]}"#, changes,
+         "drawing.json: layers[0].hidden: expected true or false"),
+        (#"{"version": 2, "canvas": [400, 400], "layers": [{"name": "a", "hidden": false, "shapes": [{"type": "star"}]}]}"#,
+         changes, #"drawing.json: layers[0].shapes[0].type: "star" isn't a shape: line, rectangle, oval"#),
+        (drawing, #"{"version": 2, "history": [{"add": {"layer": 0, "shape": {"type": "star"}}}]}"#,
+         #"changes.json: history[0].add.shape.type: "star" isn't a shape: line, rectangle, oval"#),
+        (drawing, #"{"version": 2, "history": [{"add": "# + rectangle + "}]}",
+         "changes.json: history[0].add.center: unknown key"),
+        (drawing, #"{"version": 2, "history": [{"move": 0}]}"#,
+         "changes.json: history[0].move: isn't a change: add, update, delete, moveShape, addLayer, deleteLayer, "
+             + "moveLayer, renameLayer, hideLayer, canvas"),
+        (drawing, #"{"version": 2, "history": [{"delete": 0}]}"#,
+         "changes.json: history[0].delete: expected a layer and an index"),
+        (drawing, #"{"version": 2, "history": [{"addLayer": {"index": 1, "name": ""}}]}"#,
+         "changes.json: history[0].addLayer.name: can't be empty"),
+        (drawing, #"{"version": 2, "history": []}"#, "changes.json: history[0]: must be a canvas change"),
+        (drawing, #"{"version": 2, "history": [{"canvas": [400, 400]}]}"#, "changes.json: history[1]: must add the first layer"),
+        (drawing, #"{"version": 2, "history": ["# + start + #", {"delete": [0, 0]}]}"#,
+         "changes.json: history[2]: can't be applied to the drawing before it"),
+        (drawing, #"{"version": 2, "history": ["# + start + #", {"deleteLayer": 0}]}"#,
+         "changes.json: history[2]: can't be applied to the drawing before it"),
     ]
 
     @Test(arguments: badFiles)

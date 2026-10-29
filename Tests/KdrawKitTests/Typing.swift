@@ -7,4 +7,6 @@ extension Editor {
         handle(keys)
         return self
     }
+
+    var changesMade: ArraySlice<Change> { history.changes.dropFirst(History.start().count) }
 }

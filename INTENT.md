@@ -38,4 +38,6 @@ Exporting drawings to standard formats is done via macOS menus.
 
 Insert mode works on one shape at a time.
 
+A drawing's shapes are on layers. Layers mode shows the layers and the shapes on each in a drawer on the left of the document.
+
 All settings belong in a Settings window like typical macOS apps.

@@ -19,7 +19,7 @@ struct InsertModeTests {
     }
 
     @Test func eachShapeCanBeAdded() {
-        #expect(Editor().type("r<esc>o<esc>-<esc>").drawing.shapes.map(\.kind) == [.rectangle, .oval, .line])
+        #expect(Editor().type("r<esc>o<esc>-<esc>").drawing.visibleShapes.map(\.kind) == [.rectangle, .oval, .line])
     }
 
     @Test func leavingInsertModeMakesEverythingDoneInItOneChange() {
@@ -27,25 +27,25 @@ struct InsertModeTests {
         let shape = Shape(.oval, center: Point(220, 200), width: 80, height: 80, rotation: 15,
                           style: Style(fill: Palette.entry("r")?.color, stroke: .black, strokeWidth: 2))
         #expect(editor.mode == .normal)
-        #expect(editor.history.changes.dropFirst() == [.add(shape)])
+        #expect(editor.changesMade == [.add(shape, layer: 0)])
     }
 
     @Test func whatIsOnScreenIsntSavedWhileInInsertMode() {
         let editor = Editor().type("r")
-        #expect(editor.screenDrawing.shapes.count == 1)
-        #expect(editor.document.drawing.shapes.isEmpty)
+        #expect(editor.screenDrawing.visibleShapes.count == 1)
+        #expect(editor.document.drawing.visibleShapes.isEmpty)
     }
 
     @Test func changingAShapeUsesTheSameTools() {
         let editor = Editor().type("r<esc>isjjcb<esc>")
-        #expect(editor.history.changes.dropFirst().count == 2)
-        #expect(editor.drawing.shapes == [
+        #expect(editor.changesMade.count == 2)
+        #expect(editor.drawing.visibleShapes == [
             Shape(.rectangle, center: Point(200, 200), width: 100, height: 80, style: Style(fill: Palette.entry("b")?.color)),
         ])
     }
 
     @Test func changingNothingMakesNoChange() {
-        #expect(Editor().type("r<esc>i<esc>").history.changes.dropFirst().count == 1)
+        #expect(Editor().type("r<esc>i<esc>").changesMade.count == 1)
     }
 
     @Test func insertWorksOnTheTopShapeUnderTheCursor() {
@@ -70,15 +70,15 @@ struct InsertModeTests {
     }
 
     @Test func aLinesColorIsItsOutline() {
-        let line = Editor().type("-cr<esc>").drawing.shapes[0]
+        let line = Editor().type("-cr<esc>").drawing.visibleShapes[0]
         #expect(line.style.stroke == Palette.entry("r")?.color && line.style.fill == nil)
     }
 
     @Test func deleteRemovesTheShapeAndLeavesInsertMode() {
         let editor = Editor().type("r<esc>ix")
-        #expect(editor.mode == .normal && editor.drawing.shapes.isEmpty)
-        #expect(editor.history.changes.last == .delete(index: 0))
-        #expect(Editor().type("rx").history.changes.dropFirst().isEmpty)
+        #expect(editor.mode == .normal && editor.drawing.visibleShapes.isEmpty)
+        #expect(editor.history.changes.last == .delete(Place(0, 0)))
+        #expect(Editor().type("rx").changesMade.isEmpty)
     }
 
     @Test func escWhileWaitingForAColorLetterCancelsTheColorChoiceAndStaysInInsertMode() {

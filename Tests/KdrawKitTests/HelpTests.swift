@@ -17,7 +17,7 @@ struct HelpTests {
 
 struct KeyDocsTests {
     @Test func theKeysDocMatchesHelp() {
-        let rows = Help.sections.filter { ["NORMAL", "INSERT"].contains($0.title) }
+        let rows = Help.sections.filter { ["NORMAL", "INSERT", "LAYERS"].contains($0.title) }
             .flatMap(\.rows).map { "\($0.keys): \($0.does)" }
         #expect(rows == Docs.list("KEYS.md"))
     }

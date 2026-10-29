@@ -9,7 +9,7 @@ final class DocumentTests: XCTestCase {
         let shapes = try kdraw.shapes(in: "drawn")
         XCTAssertEqual(shapes.count, 1)
         XCTAssertEqual(shapes[0]["size"] as? [Double], [100, 60])
-        XCTAssertEqual(try kdraw.history(of: "drawn").map { $0.keys.sorted() }, [["canvas"], ["add"]])
+        XCTAssertEqual(try kdraw.history(of: "drawn").map { $0.keys.sorted() }, [["canvas"], ["addLayer"], ["add"]])
     }
 
     @MainActor func testWhatIsOnScreenIsSavedExceptWhileInInsertMode() throws {
