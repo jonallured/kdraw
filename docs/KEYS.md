@@ -7,6 +7,7 @@ What each key does, by mode. `:help` shows the same rows.
 - h j k l: move the cursor 10 (H J K L: 1)
 - r o -: add a rectangle, oval or line
 - i: change the shape under the cursor
+- d: duplicate the shape under the cursor
 - u  ⌃R: undo, redo
 - tab: layers mode
 - :: command mode
@@ -28,6 +29,7 @@ What each key does, by mode. `:help` shows the same rows.
 - z: hide or show the layer
 - R: rename the layer
 - i: change the shape
+- d: duplicate the shape
 - u  ⌃R: undo, redo
 - esc tab: back to normal
 
@@ -45,3 +47,7 @@ above the current one, and `R` starts `:name` on the command line to rename
 it. Deleting a layer deletes its shapes, and a drawing always keeps one layer.
 Shapes can't be added to or changed on a hidden layer, and it isn't drawn or
 exported.
+
+`d` duplicates the shape `i` would change, or in layers mode the selected
+shape. The copy goes on top of the shape's layer, 10 right and 10 down, and
+insert mode starts on it as it does for a new shape.

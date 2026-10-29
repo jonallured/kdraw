@@ -90,6 +90,12 @@ public final class Editor {
                 return
             }
             startInsert(drawing[place], at: place)
+        case .char("d"):
+            guard let place = drawing.topShape(at: cursor) else {
+                message = "nothing under the cursor"
+                return
+            }
+            duplicate(place)
         case .char(":"): startCommand()
         case .tab:
             showsLayers = true
@@ -111,6 +117,13 @@ public final class Editor {
         currentLayer = layer
         selectedShape = place?.index ?? drawing.layers[layer].shapes.count
         mode = .insert
+    }
+
+    func duplicate(_ place: Place) {
+        let copy = drawing[place].moved(by: Point(10, 10))
+        currentLayer = place.layer
+        cursor = clamped(copy.center)
+        startInsert(copy)
     }
 
     func inserting(_ key: Key) {
@@ -226,6 +239,12 @@ public final class Editor {
             }
             cursor = clamped(drawing[place].center)
             startInsert(drawing[place], at: place)
+        case .char("d"):
+            guard case .shape(let place) = selection else {
+                message = "d duplicates a shape; pick one with j k"
+                return
+            }
+            duplicate(place)
         case .char("u"): undo()
         case .control("r"): redo()
         case .escape, .tab: mode = .normal

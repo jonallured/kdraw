@@ -59,6 +59,19 @@ final class DrawingByKeysTests: XCTestCase {
         XCTAssertEqual(shapes[2]["stroke"] as? String, "#d0021b")
     }
 
+    @MainActor func testAShapeIsDuplicatedWithKeys() throws {
+        let kdraw = try Kdraw()
+        kdraw.type("ocr")
+        kdraw.escape()
+        kdraw.type("dll")
+        kdraw.escape()
+        kdraw.save(as: "copied")
+        let shapes = try kdraw.shapes(in: "copied")
+        XCTAssertEqual(shapes.map { $0["center"] as? [Double] }, [[200, 200], [230, 210]])
+        XCTAssertEqual(shapes.map { $0["fill"] as? String }, ["#d0021b", "#d0021b"])
+        XCTAssertEqual(try kdraw.history(of: "copied").map { $0.keys.sorted() }, [["canvas"], ["addLayer"], ["add"], ["add"]])
+    }
+
     @MainActor func testTheMouseIsNeverInvolvedInDrawing() throws {
         let kdraw = try Kdraw()
         let before = kdraw.status
