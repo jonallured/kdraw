@@ -1,11 +1,8 @@
 #!/bin/sh
 set -e
 cd "$(dirname "$0")/.."
-swift build --product kdraw
+xcodebuild -project kdraw.xcodeproj -scheme kdraw -configuration Debug -destination platform=macOS -derivedDataPath build/xcode -quiet build
 app=build/kdraw.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
-cp "$(swift build --show-bin-path)/kdraw" "$app/Contents/MacOS/kdraw"
-cp Resources/Info.plist "$app/Contents/Info.plist"
-codesign --force --sign - --options runtime --entitlements Resources/kdraw.entitlements "$app"
+cp -R build/xcode/Build/Products/Debug/kdraw.app "$app"
 echo "$app"

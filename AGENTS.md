@@ -9,12 +9,14 @@ The [docs](docs/) folder has more detail, such as the shapes kdraw supports in
 
 ```sh
 swift test        # the kit: model, history, format, editor, rendering
+bin/uitest        # the app, driven by XCUITests
 bin/run           # build kdraw.app into build/ and open it
 ```
 
 `Sources/KdrawKit` holds everything but the app shell and has no AppKit, so
 it's all tested by `swift test`. `Sources/KdrawApp` is the Mac app: documents,
-windows, menus and keys.
+windows, menus and keys. `kdraw.xcodeproj` builds it, linking `KdrawKit` from
+the package, and its UI tests in `Tests/KdrawUITests` drive it.
 
 ## Commits
 
