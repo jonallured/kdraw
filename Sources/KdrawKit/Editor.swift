@@ -7,7 +7,7 @@ public enum Mode: String, CaseIterable, Sendable {
 }
 
 public enum Tool: String, CaseIterable, Sendable {
-    case color, outlineWidth = "outline width", resize, turn, move, delete, points
+    case color, outlineWidth = "outline width", resize, turn, move, delete, points, flip
 }
 
 public enum Row: Equatable, Hashable, Sendable {
@@ -155,6 +155,9 @@ public final class Editor {
             cursor = clamped(session.shape.corners[session.point])
         case .char("n"), .char("N"), .char("v"), .char("a"), .char("X"), .char("M"):
             editPoints(key, in: &session)
+        case .char("f"), .char("F"):
+            session.shape = key == .char("f") ? session.shape.flippedLeftRight : session.shape.flippedTopBottom
+            if session.tool == .points { cursor = clamped(session.shape.corners[session.point]) }
         case .char("c"): session.choosingColor = true
         case .char("C"): session.choosingColor = false
         case .char("["): session.shape.style.strokeWidth = max(0, session.shape.style.strokeWidth - 1)

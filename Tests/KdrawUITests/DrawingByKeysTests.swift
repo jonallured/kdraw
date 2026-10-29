@@ -72,6 +72,18 @@ final class DrawingByKeysTests: XCTestCase {
         XCTAssertEqual(try kdraw.history(of: "copied").map { $0.keys.sorted() }, [["canvas"], ["addLayer"], ["add"], ["add"]])
     }
 
+    @MainActor func testAShapeIsCopiedMirroredWithKeys() throws {
+        let kdraw = try Kdraw()
+        kdraw.type("rtl")
+        kdraw.escape()
+        kdraw.type("dflllll")
+        kdraw.escape()
+        kdraw.save(as: "mirrored")
+        let shapes = try kdraw.shapes(in: "mirrored")
+        XCTAssertEqual(shapes.map { $0["center"] as? [Double] }, [[200, 200], [260, 210]])
+        XCTAssertEqual(shapes.map { $0["rotation"] as? Double }, [15, -15])
+    }
+
     @MainActor func testTheMouseIsNeverInvolvedInDrawing() throws {
         let kdraw = try Kdraw()
         let before = kdraw.status

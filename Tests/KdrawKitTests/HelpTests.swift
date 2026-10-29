@@ -11,7 +11,7 @@ struct HelpTests {
     }
 
     @Test func helpCoversEveryTool() {
-        for word in ["move", "resize", "turn", "color", "outline", "delete"] { #expect(Help.text.contains(word)) }
+        for word in ["move", "resize", "turn", "color", "outline", "delete", "flip"] { #expect(Help.text.contains(word)) }
     }
 }
 

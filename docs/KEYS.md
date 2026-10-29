@@ -20,6 +20,7 @@ What each key does, by mode. `:help` shows the same rows.
 - v: corner or smooth point
 - a X: add a point after, remove the point
 - M: curve method: Hobby or Catmull-Rom
+- f F: flip left-right, top-bottom
 - c C: fill or outline color, then a letter
 - [ ]: outline thinner, thicker
 - x: delete the shape
@@ -70,3 +71,7 @@ their average.
 `d` duplicates the shape `i` would change, or in layers mode the selected
 shape. The copy goes on top of the shape's layer, 10 right and 10 down, and
 insert mode starts on it as it does for a new shape.
+
+`f` flips the shape left-right and `F` top-bottom, about its center. A
+rectangle, oval or line flips by turning the other way, and a curve's points
+are mirrored. `d` and then `f` makes a mirrored copy, such as a second eye.

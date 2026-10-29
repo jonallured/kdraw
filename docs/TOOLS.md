@@ -9,3 +9,4 @@ The tools insert mode has:
 - move
 - delete
 - points
+- flip

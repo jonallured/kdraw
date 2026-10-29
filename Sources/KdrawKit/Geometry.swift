@@ -83,6 +83,14 @@ extension Shape {
         return shape
     }
 
+    public var flippedLeftRight: Shape { flipped { Point(2 * center.x - $0.x, $0.y) } }
+
+    public var flippedTopBottom: Shape { flipped { Point($0.x, 2 * center.y - $0.y) } }
+
+    func flipped(_ reflect: (Point) -> Point) -> Shape {
+        curve != nil ? reshaped(reflect) : turned(by: -2 * rotation)
+    }
+
     func reshaped(_ transform: (Point) -> Point) -> Shape {
         guard var curve else { return self }
         for index in curve.points.indices { curve.points[index].at = transform(curve.points[index].at).rounded }

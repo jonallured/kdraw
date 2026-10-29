@@ -16,6 +16,7 @@ public enum Help {
             ("v", "corner or smooth point"),
             ("a X", "add a point after, remove the point"),
             ("M", "curve method: Hobby or Catmull-Rom"),
+            ("f F", "flip left-right, top-bottom"),
             ("c C", "fill or outline color, then a letter"),
             ("[ ]", "outline thinner, thicker"),
             ("x", "delete the shape"),
