@@ -2,21 +2,20 @@ import CoreGraphics
 
 public enum Overlay {
     static let accent = CGColor(srgbRed: 0.04, green: 0.45, blue: 0.95, alpha: 1)
-    static let cursorColor = CGColor(srgbRed: 0.95, green: 0.3, blue: 0.1, alpha: 1)
 
-    public static func draw(_ editor: Editor, in context: CGContext, unit: Double) {
+    public static func draw(_ editor: Editor, theme: Theme, in context: CGContext, unit: Double) {
         let drawing = editor.screenDrawing
         context.setFillColor(Color.white.cgColor)
         context.fill(CGRect(x: 0, y: 0, width: drawing.width, height: drawing.height))
-        if editor.showsGrid { grid(drawing, in: context, unit: unit) }
+        if editor.showsGrid { grid(drawing, color: theme.gridlines.cgColor, in: context, unit: unit) }
         Renderer.draw(drawing, in: context)
         if let insert = editor.insert { inHand(insert.shape, in: context, unit: unit) }
-        cursor(editor.cursor, in: context, unit: unit)
+        cursor(editor.cursor, color: theme.cursor.cgColor, in: context, unit: unit)
     }
 
-    static func grid(_ drawing: Drawing, in context: CGContext, unit: Double) {
-        for (step, gray) in [(10.0, 0.93), (50.0, 0.82)] {
-            context.setStrokeColor(CGColor(gray: gray, alpha: 1))
+    static func grid(_ drawing: Drawing, color: CGColor, in context: CGContext, unit: Double) {
+        for (step, line) in [(10.0, color.copy(alpha: color.alpha * 0.4)!), (50.0, color)] {
+            context.setStrokeColor(line)
             context.setLineWidth(unit)
             for x in stride(from: step, to: drawing.width, by: step) {
                 context.move(to: CGPoint(x: x, y: 0))
@@ -48,9 +47,9 @@ public enum Overlay {
         }
     }
 
-    static func cursor(_ point: Point, in context: CGContext, unit: Double) {
+    static func cursor(_ point: Point, color: CGColor, in context: CGContext, unit: Double) {
         let c = point.cgPoint
-        context.setStrokeColor(cursorColor)
+        context.setStrokeColor(color)
         context.setLineWidth(1.5 * unit)
         for (dx, dy) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1)] {
             context.move(to: CGPoint(x: c.x + dx * 4 * unit, y: c.y + dy * 4 * unit))

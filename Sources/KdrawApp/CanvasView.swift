@@ -41,14 +41,15 @@ final class CanvasView: NSView, NSMenuItemValidation {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.windowBackgroundColor.setFill()
-        bounds.fill()
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let theme = Theme(defaults: .standard)
+        context.setFillColor(theme.background.cgColor)
+        context.fill(bounds)
         let drawing = editor.screenDrawing, scale = scale
         context.saveGState()
         context.translateBy(x: (bounds.width - drawing.width * scale) / 2, y: (bounds.height - drawing.height * scale) / 2)
         context.scaleBy(x: scale, y: scale)
-        Overlay.draw(editor, in: context, unit: 1 / scale)
+        Overlay.draw(editor, theme: theme, in: context, unit: 1 / scale)
         context.restoreGState()
     }
 
