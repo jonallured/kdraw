@@ -12,7 +12,9 @@ A kdraw document should be JSON data representing the drawing coupled with the c
 
 Command mode is discoverable via the `:help` command not by using the macOS menus.
 
-Only simple shapes are supported.
+Only simple shapes are supported, and any of them can be turned into a curve through points.
+
+A curve goes through its points, each smooth or a corner, and kdraw works out how it bends between them, so there are no handles to drag.
 
 The current mode is always shown in the status line which sits above the command line.
 
