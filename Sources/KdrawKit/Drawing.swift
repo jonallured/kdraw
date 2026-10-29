@@ -56,7 +56,42 @@ public struct Style: Equatable, Hashable, Sendable {
 }
 
 public enum ShapeKind: String, CaseIterable, Sendable {
-    case line, rectangle, oval
+    case line, rectangle, oval, curve
+}
+
+public enum CurveMethod: String, CaseIterable, Sendable {
+    case hobby, catmullRom
+
+    public var name: String {
+        switch self {
+        case .hobby: "Hobby"
+        case .catmullRom: "Catmull-Rom"
+        }
+    }
+}
+
+public struct CurvePoint: Equatable, Hashable, Sendable {
+    public var at: Point
+    public var corner: Bool
+
+    public init(_ at: Point, corner: Bool = false) {
+        self.at = at
+        self.corner = corner
+    }
+}
+
+public struct Curve: Equatable, Hashable, Sendable {
+    public var points: [CurvePoint]
+    public var closed: Bool
+    public var method: CurveMethod
+
+    public init(_ points: [CurvePoint], closed: Bool, method: CurveMethod = .hobby) {
+        self.points = points
+        self.closed = closed
+        self.method = method
+    }
+
+    public var fewestPoints: Int { closed ? 3 : 2 }
 }
 
 public struct Shape: Equatable, Hashable, Sendable {
@@ -66,6 +101,7 @@ public struct Shape: Equatable, Hashable, Sendable {
     public var height: Double
     public var rotation: Double
     public var style: Style
+    public private(set) var curve: Curve?
 
     public init(_ kind: ShapeKind, center: Point, width: Double, height: Double = 0,
                 rotation: Double = 0, style: Style = Style()) {
@@ -76,6 +112,21 @@ public struct Shape: Equatable, Hashable, Sendable {
         self.rotation = rotation
         self.style = style
     }
+
+    public init(_ curve: Curve, style: Style = Style()) {
+        let xs = curve.points.map(\.at.x), ys = curve.points.map(\.at.y)
+        let count = Double(max(curve.points.count, 1))
+        kind = .curve
+        center = Point(xs.reduce(0, +) / count, ys.reduce(0, +) / count).rounded
+        width = ((xs.max() ?? 0) - (xs.min() ?? 0)).roundedToThousandths
+        height = ((ys.max() ?? 0) - (ys.min() ?? 0)).roundedToThousandths
+        rotation = 0
+        self.style = style
+        if !curve.closed { self.style.fill = nil }
+        self.curve = curve
+    }
+
+    public var canFill: Bool { kind != .line && curve?.closed != false }
 }
 
 public struct Layer: Equatable, Hashable, Sendable {

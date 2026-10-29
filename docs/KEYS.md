@@ -15,6 +15,11 @@ What each key does, by mode. `:help` shows the same rows.
 ## Insert
 
 - m s t: h j k l move, resize or turn
+- p: points: h j k l move a point of the curve
+- n N: next, previous point
+- v: corner or smooth point
+- a X: add a point after, remove the point
+- M: curve method: Hobby or Catmull-Rom
 - c C: fill or outline color, then a letter
 - [ ]: outline thinner, thicker
 - x: delete the shape
@@ -47,6 +52,20 @@ above the current one, and `R` starts `:name` on the command line to rename
 it. Deleting a layer deletes its shapes, and a drawing always keeps one layer.
 Shapes can't be added to or changed on a hidden layer, and it isn't drawn or
 exported.
+
+`p` turns the shape into a curve through points and picks the points tool. A
+rectangle becomes its four corners, an oval four smooth points on its sides,
+and a line an open curve through its ends; a curve stays as it is. kdraw draws
+the curve through the points, bending smoothly at a smooth point and
+changing direction freely at a corner. The selected point is filled in, a
+corner is a square and a smooth point a circle, and the cursor follows the
+selected point. `a` adds a point halfway along the curve to the next point, or
+beyond the end of an open curve, and `X` removes one, though a closed curve
+keeps three and an open one two. `M` switches between Hobby's method, which
+looks best but can bend the curve a few points away from an edit, and
+Catmull-Rom, which keeps an edit's effect next to it. `n N v a X M` work only
+with the points tool. Move, resize and turn work on a curve's points, about
+their average.
 
 `d` duplicates the shape `i` would change, or in layers mode the selected
 shape. The copy goes on top of the shape's layer, 10 right and 10 down, and

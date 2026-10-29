@@ -51,6 +51,18 @@ public enum Format {
     }
 
     static func object(for shape: Shape) -> [String: Any] {
+        if let curve = shape.curve {
+            var object: [String: Any] = [
+                "type": shape.kind.rawValue,
+                "points": curve.points.map { ["at": [$0.at.x, $0.at.y], "corner": $0.corner] },
+                "closed": curve.closed,
+                "method": curve.method.rawValue,
+                "stroke": color(shape.style.stroke),
+                "strokeWidth": shape.style.strokeWidth,
+            ]
+            if curve.closed { object["fill"] = color(shape.style.fill) }
+            return object
+        }
         var object: [String: Any] = [
             "type": shape.kind.rawValue,
             "center": [shape.center.x, shape.center.y],
@@ -135,6 +147,7 @@ public enum Format {
         guard let kind = ShapeKind(rawValue: type) else {
             throw fields.error("type", "\"\(type)\" isn't a shape: \(ShapeKind.allCases.map(\.rawValue).joined(separator: ", "))")
         }
+        if kind == .curve { return try curve(from: fields) }
         let common = ["type", "center", "rotation", "stroke", "strokeWidth"]
         try fields.allow(Set(common + (kind == .line ? ["length"] : ["size", "fill"])))
         let center = try fields.pair("center")
@@ -145,6 +158,32 @@ public enum Format {
         let style = Style(fill: kind == .line ? nil : try fields.color("fill"), stroke: try fields.color("stroke"),
                           strokeWidth: width)
         return Shape(kind, center: center, width: size.x, height: size.y, rotation: try fields.number("rotation"), style: style)
+    }
+
+    static func curve(from fields: Fields) throws(FormatError) -> Shape {
+        let closed = try fields.bool("closed")
+        try fields.allow(Set(["type", "points", "closed", "method", "stroke", "strokeWidth"] + (closed ? ["fill"] : [])))
+        let points = try fields.list("points").enumerated().map { index, value throws(FormatError) in
+            let point = try Fields(value, in: fields.file, at: fields.at("points[\(index)]"))
+            try point.allow(["at", "corner"])
+            return CurvePoint(try point.pair("at"), corner: try point.bool("corner"))
+        }
+        let curve = Curve(points, closed: closed, method: try method(from: fields))
+        guard points.count >= curve.fewestPoints else {
+            throw fields.error("points", "a\(closed ? " closed" : "n open") curve needs at least \(curve.fewestPoints)")
+        }
+        let width = try fields.number("strokeWidth")
+        guard width >= 0 else { throw fields.error("strokeWidth", "can't be negative") }
+        let style = Style(fill: closed ? try fields.color("fill") : nil, stroke: try fields.color("stroke"), strokeWidth: width)
+        return Shape(curve, style: style)
+    }
+
+    static func method(from fields: Fields) throws(FormatError) -> CurveMethod {
+        let name = try fields.string("method")
+        guard let method = CurveMethod(rawValue: name) else {
+            throw fields.error("method", "\"\(name)\" isn't a method: \(CurveMethod.allCases.map(\.rawValue).joined(separator: ", "))")
+        }
+        return method
     }
 
     static func change(from fields: Fields) throws(FormatError) -> Change {

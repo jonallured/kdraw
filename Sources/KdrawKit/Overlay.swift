@@ -9,7 +9,7 @@ public enum Overlay {
         context.fill(CGRect(x: 0, y: 0, width: drawing.width, height: drawing.height))
         if editor.showsGrid { grid(drawing, color: theme.gridlines.cgColor, in: context, unit: unit) }
         Renderer.draw(drawing, in: context)
-        if let insert = editor.insert { inHand(insert.shape, in: context, unit: unit) }
+        if let insert = editor.insert { inHand(insert, in: context, unit: unit) }
         cursor(editor.cursor, color: theme.cursor.cgColor, in: context, unit: unit)
     }
 
@@ -29,7 +29,8 @@ public enum Overlay {
         }
     }
 
-    static func inHand(_ shape: Shape, in context: CGContext, unit: Double) {
+    static func inHand(_ insert: InsertSession, in context: CGContext, unit: Double) {
+        let shape = insert.shape
         context.saveGState()
         context.addPath(Renderer.path(for: shape))
         context.setStrokeColor(accent)
@@ -37,13 +38,20 @@ public enum Overlay {
         context.setLineDash(phase: 0, lengths: [4 * unit, 3 * unit])
         context.strokePath()
         context.restoreGState()
-        for point in shape.corners {
-            let rect = CGRect(x: point.x - 2.5 * unit, y: point.y - 2.5 * unit, width: 5 * unit, height: 5 * unit)
-            context.setFillColor(CGColor(gray: 1, alpha: 1))
-            context.fill(rect)
+        let points = shape.curve?.points ?? shape.corners.map { CurvePoint($0, corner: true) }
+        for (index, point) in points.enumerated() {
+            let rect = CGRect(x: point.at.x - 2.5 * unit, y: point.at.y - 2.5 * unit, width: 5 * unit, height: 5 * unit)
+            let selected = insert.tool == .points && index == insert.point
+            context.setFillColor(selected ? accent : CGColor(gray: 1, alpha: 1))
             context.setStrokeColor(accent)
             context.setLineWidth(unit)
-            context.stroke(rect)
+            if point.corner {
+                context.fill(rect)
+                context.stroke(rect)
+            } else {
+                context.fillEllipse(in: rect)
+                context.strokeEllipse(in: rect)
+            }
         }
     }
 

@@ -11,6 +11,11 @@ public enum Help {
         ]),
         ("INSERT", [
             ("m s t", "h j k l move, resize or turn"),
+            ("p", "points: h j k l move a point of the curve"),
+            ("n N", "next, previous point"),
+            ("v", "corner or smooth point"),
+            ("a X", "add a point after, remove the point"),
+            ("M", "curve method: Hobby or Catmull-Rom"),
             ("c C", "fill or outline color, then a letter"),
             ("[ ]", "outline thinner, thicker"),
             ("x", "delete the shape"),

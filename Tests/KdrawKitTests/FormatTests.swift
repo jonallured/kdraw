@@ -8,6 +8,9 @@ struct FormatTests {
               style: Style(fill: Color(hex: "#d0021b"), stroke: nil, strokeWidth: 3)),
         Shape(.oval, center: Point(50.5, 60), width: 30, height: 10, style: Style(fill: Color(hex: "#4a90d980"))),
         Shape(.line, center: Point(200, 200), width: 100, rotation: -30, style: Style(strokeWidth: 2)),
+        Shape(Curve([CurvePoint(Point(10, 10), corner: true), CurvePoint(Point(50, 0)), CurvePoint(Point(90, 10.5))],
+                    closed: true), style: Style(fill: Color(hex: "#7ed321"))),
+        Shape(Curve([CurvePoint(Point(0, 100)), CurvePoint(Point(40, 60))], closed: false, method: .catmullRom)),
     ]
 
     func document() -> KdrawKit.Document {
@@ -35,7 +38,7 @@ struct FormatTests {
         #expect(Set(drawing.keys) == ["version", "canvas", "layers"])
         let changes = try #require(JSONSerialization.jsonObject(with: files["changes.json"]!) as? [String: Any])
         #expect(Set(changes.keys) == ["version", "history"])
-        #expect((changes["history"] as? [Any])?.count == 14)
+        #expect((changes["history"] as? [Any])?.count == 16)
     }
 
     @Test func otherFilesInADocumentAreIgnored() throws {
@@ -58,6 +61,12 @@ struct FormatTests {
     static let changes = #"{"version": 2, "history": ["# + start + "]}"
     static let rectangle = #"{"type": "rectangle", "center": [0, 0], "size": [1, 1], "rotation": 0, "fill": "none", "stroke": "none", "strokeWidth": 1}"#
 
+    static func curve(_ keys: String) -> String {
+        #"{"version": 2, "history": [{"add": {"layer": 0, "shape": {"type": "curve", "# + keys + "}}}]}"
+    }
+
+    static let twoPoints = #""points": [{"at": [0, 0], "corner": false}, {"at": [9, 9], "corner": false}]"#
+
     static let badFiles: [(String?, String?, String)] = [
         (nil, changes, "drawing.json: missing"),
         (drawing, nil, "changes.json: missing"),
@@ -74,11 +83,19 @@ struct FormatTests {
         (#"{"version": 2, "canvas": [400, 400], "layers": [{"name": "a", "hidden": 0, "shapes": []}]}"#, changes,
          "drawing.json: layers[0].hidden: expected true or false"),
         (#"{"version": 2, "canvas": [400, 400], "layers": [{"name": "a", "hidden": false, "shapes": [{"type": "star"}]}]}"#,
-         changes, #"drawing.json: layers[0].shapes[0].type: "star" isn't a shape: line, rectangle, oval"#),
+         changes, #"drawing.json: layers[0].shapes[0].type: "star" isn't a shape: line, rectangle, oval, curve"#),
         (drawing, #"{"version": 2, "history": [{"add": {"layer": 0, "shape": {"type": "star"}}}]}"#,
-         #"changes.json: history[0].add.shape.type: "star" isn't a shape: line, rectangle, oval"#),
+         #"changes.json: history[0].add.shape.type: "star" isn't a shape: line, rectangle, oval, curve"#),
         (drawing, #"{"version": 2, "history": [{"add": "# + rectangle + "}]}",
          "changes.json: history[0].add.center: unknown key"),
+        (drawing, curve(twoPoints + #", "closed": true, "method": "hobby", "fill": "none", "stroke": "none", "strokeWidth": 1"#),
+         "changes.json: history[0].add.shape.points: a closed curve needs at least 3"),
+        (drawing, curve(twoPoints + #", "closed": false, "method": "bezier", "stroke": "none", "strokeWidth": 1"#),
+         #"changes.json: history[0].add.shape.method: "bezier" isn't a method: hobby, catmullRom"#),
+        (drawing, curve(twoPoints + #", "closed": false, "method": "hobby", "fill": "none", "stroke": "none", "strokeWidth": 1"#),
+         "changes.json: history[0].add.shape.fill: unknown key"),
+        (drawing, curve(#""points": [{"at": [0, 0]}, {"at": [9, 9]}], "closed": false, "method": "hobby", "stroke": "none", "strokeWidth": 1"#),
+         "changes.json: history[0].add.shape.points[0].corner: missing"),
         (drawing, #"{"version": 2, "history": [{"move": 0}]}"#,
          "changes.json: history[0].move: isn't a change: add, update, delete, moveShape, addLayer, deleteLayer, "
              + "moveLayer, renameLayer, hideLayer, canvas"),

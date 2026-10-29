@@ -7,7 +7,7 @@ public enum Mode: String, CaseIterable, Sendable {
 }
 
 public enum Tool: String, CaseIterable, Sendable {
-    case color, outlineWidth = "outline width", resize, turn, move, delete
+    case color, outlineWidth = "outline width", resize, turn, move, delete, points
 }
 
 public enum Row: Equatable, Hashable, Sendable {
@@ -21,6 +21,7 @@ public struct InsertSession: Equatable, Sendable {
     public var shape: Shape
     public var tool: Tool = .move
     public var choosingColor: Bool?
+    public var point = 0
 }
 
 public final class Editor {
@@ -131,7 +132,7 @@ public final class Editor {
         if let fill = session.choosingColor {
             session.choosingColor = nil
             if case .char(let c) = key, let entry = Palette.entry(c) {
-                if fill && session.shape.kind != .line { session.shape.style.fill = entry.color } else { session.shape.style.stroke = entry.color }
+                if fill && session.shape.canFill { session.shape.style.fill = entry.color } else { session.shape.style.stroke = entry.color }
             } else if key != .escape {
                 message = "\(key.notation) isn't in the palette"
             }
@@ -147,6 +148,13 @@ public final class Editor {
         case .char("m"): session.tool = .move
         case .char("s"): session.tool = .resize
         case .char("t"): session.tool = .turn
+        case .char("p"):
+            session.shape = session.shape.asCurve
+            session.tool = .points
+            session.point = min(session.point, session.shape.corners.count - 1)
+            cursor = clamped(session.shape.corners[session.point])
+        case .char("n"), .char("N"), .char("v"), .char("a"), .char("X"), .char("M"):
+            editPoints(key, in: &session)
         case .char("c"): session.choosingColor = true
         case .char("C"): session.choosingColor = false
         case .char("["): session.shape.style.strokeWidth = max(0, session.shape.style.strokeWidth - 1)
@@ -164,8 +172,37 @@ public final class Editor {
         insert = session
     }
 
+    func editPoints(_ key: Key, in session: inout InsertSession) {
+        guard session.tool == .points, let curve = session.shape.curve else {
+            message = "\(key.notation) works with the points tool: p"
+            return
+        }
+        let count = curve.points.count
+        switch key {
+        case .char("n"): session.point = (session.point + 1) % count
+        case .char("N"): session.point = (session.point + count - 1) % count
+        case .char("v"): session.shape = session.shape.with(curve.togglingCorner(session.point))
+        case .char("a"):
+            session.shape = session.shape.with(curve.adding(after: session.point))
+            session.point += 1
+        case .char("X"):
+            guard let fewer = curve.removing(session.point) else {
+                message = "\(curve.closed ? "a closed" : "an open") curve keeps \(curve.fewestPoints) points"
+                return
+            }
+            session.shape = session.shape.with(fewer)
+            session.point = max(session.point - 1, 0)
+        default: session.shape = session.shape.with(curve.nextMethod)
+        }
+        cursor = clamped(session.shape.corners[session.point])
+    }
+
     func apply(_ tool: Tool, step: Point, to session: inout InsertSession) {
         switch tool {
+        case .points:
+            guard let curve = session.shape.curve else { return }
+            session.shape = session.shape.with(curve.moving(session.point, by: step))
+            cursor = clamped(session.shape.corners[session.point])
         case .resize:
             session.shape = session.shape.resized(width: step.x, height: step.y)
         case .turn:
@@ -424,6 +461,11 @@ public final class Editor {
         if let insert {
             parts[0] += " \(insert.choosingColor.map { $0 ? "fill" : "outline" } ?? insert.tool.rawValue)"
             parts.append(Editor.describe(insert.shape))
+            if insert.tool == .points, let curve = insert.shape.curve {
+                let point = curve.points[insert.point]
+                parts.append("point \(insert.point + 1) of \(curve.points.count) \(point.corner ? "corner" : "smooth")")
+                parts.append(curve.method.name)
+            }
         }
         if mode == .layers {
             switch selection {

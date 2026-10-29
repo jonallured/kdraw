@@ -74,14 +74,21 @@ Every key is required, and no others are allowed.
 
 | key | for | value |
 |---|---|---|
-| `type` | all | `line`, `rectangle` or `oval` |
-| `center` | all | `[x, y]`: the middle, or halfway along a line |
+| `type` | all | `line`, `rectangle`, `oval` or `curve` |
+| `center` | line, rectangle, oval | `[x, y]`: the middle, or halfway along a line |
 | `size` | rectangle, oval | `[width, height]` before turning, each 0 or more |
 | `length` | line | 0 or more |
-| `rotation` | all | degrees clockwise about the center |
-| `fill` | rectangle, oval | a color |
+| `rotation` | line, rectangle, oval | degrees clockwise about the center |
+| `points` | curve | the points the curve goes through, in order |
+| `closed` | curve | `true` if the last point joins back to the first |
+| `method` | curve | `hobby` or `catmullRom`: how the curve is drawn through its points |
+| `fill` | rectangle, oval, closed curve | a color |
 | `stroke` | all | a color |
 | `strokeWidth` | all | 0 or more |
+
+A curve's point is `{"at": [x, y], "corner": false}`. At a corner the curve can
+change direction; elsewhere it passes through smoothly. A closed curve has at
+least three points and an open one at least two.
 
 A color is `#rrggbb`, `#rrggbbaa` or `none`. The origin is the top-left corner,
 and y grows downwards.

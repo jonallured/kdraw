@@ -10,7 +10,7 @@ public enum Renderer {
 
     public static func draw(_ shape: Shape, in context: CGContext) {
         let path = self.path(for: shape)
-        if let fill = shape.style.fill, shape.kind != .line {
+        if let fill = shape.style.fill, shape.canFill {
             context.addPath(path)
             context.setFillColor(fill.cgColor)
             context.fillPath()
@@ -36,6 +36,17 @@ public enum Renderer {
             let transform = CGAffineTransform(translationX: shape.center.x, y: shape.center.y)
                 .rotated(by: shape.rotation * .pi / 180)
             if shape.kind == .oval { path.addEllipse(in: rect, transform: transform) } else { path.addRect(rect, transform: transform) }
+        case .curve:
+            guard let curve = shape.curve, let first = curve.segments.first else { break }
+            path.move(to: first.from.cgPoint)
+            for segment in curve.segments {
+                if segment.straight {
+                    path.addLine(to: segment.to.cgPoint)
+                } else {
+                    path.addCurve(to: segment.to.cgPoint, control1: segment.c1.cgPoint, control2: segment.c2.cgPoint)
+                }
+            }
+            if curve.closed { path.closeSubpath() }
         }
         return path
     }

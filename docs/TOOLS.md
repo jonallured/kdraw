@@ -8,3 +8,4 @@ The tools insert mode has:
 - turn
 - move
 - delete
+- points
