@@ -425,8 +425,13 @@ public final class Editor {
     func run(_ text: String) {
         let words = text.split(separator: " ").map(String.init)
         guard let name = words.first else { return }
+        if let point = Editor.coordinate(text) {
+            cursor = clamped(point)
+            return
+        }
         guard let command = Command(rawValue: name) else {
-            message = "\(name) isn't a command; :help lists them"
+            let looksLikeCoordinate = text.contains(",") || name.first.map { $0.isNumber || $0 == "-" || $0 == "." } == true
+            message = looksLikeCoordinate ? ":x,y needs two numbers like :120,80" : "\(name) isn't a command; :help lists them"
             return
         }
         switch command {
@@ -451,6 +456,13 @@ public final class Editor {
             history.record(.canvas(width: size.0, height: size.1))
             settle()
         }
+    }
+
+    static func coordinate(_ text: String) -> Point? {
+        let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+            .map { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 2, let x = parts[0], let y = parts[1], x.isFinite, y.isFinite else { return nil }
+        return Point(x, y).rounded
     }
 
     static func size(_ text: String) -> (Double, Double)? {

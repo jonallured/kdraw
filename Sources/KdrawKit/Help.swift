@@ -35,7 +35,7 @@ public enum Help {
             ("esc tab", "back to normal"),
         ]),
         ("COLORS", Palette.entries.map { (String($0.letter), $0.name) }),
-        ("COMMANDS", Command.allCases.map(\.usage)),
+        ("COMMANDS", [(":x,y", "move the cursor there")] + Command.allCases.map(\.usage)),
     ]
 
     public static var text: String {

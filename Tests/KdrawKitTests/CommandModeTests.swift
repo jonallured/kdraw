@@ -31,6 +31,22 @@ struct CommandModeTests {
         #expect(Editor().type(":canvas big<cr>").status.hasSuffix(":canvas needs a size like 600x400"))
     }
 
+    @Test func aCoordinateMovesTheCursorThere() {
+        let editor = Editor().type(":120,80<cr>")
+        #expect(editor.cursor == Point(120, 80) && editor.mode == .normal && editor.changesMade.isEmpty)
+        #expect(Editor().type(":12.5, 7.25<cr>").cursor == Point(12.5, 7.25))
+        #expect(Editor().type(":-5,900<cr>").cursor == Point(0, 400))
+        #expect(Editor().type("<tab>:30,40<cr>").mode == .layers)
+    }
+
+    @Test func aCoordinateNeedsTwoNumbers() {
+        for text in ["120", "120,", ",80", "120,80,5", "1,y"] {
+            let editor = Editor().type(":\(text)<cr>")
+            #expect(editor.cursor == Point(200, 200))
+            #expect(editor.status.hasSuffix(":x,y needs two numbers like :120,80"), "\(text)")
+        }
+    }
+
     @Test func gridTogglesAndIsntAChange() {
         let editor = Editor().type(":grid<cr>")
         #expect(!editor.showsGrid && editor.changesMade.isEmpty)
