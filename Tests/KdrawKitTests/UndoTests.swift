@@ -46,7 +46,7 @@ struct UndoTests {
 
     @Test func replayingTheHistoryAlwaysGivesTheDrawing() throws {
         let keys = ["h", "j", "k", "l", "H", "L", "r", "o", "-", "i", "<esc>", "<esc>", "m", "s", "t",
-                    "c", "C", "r", "b", "n", "[", "]", "x", "u", "<C-r>", ":canvas 300x500<cr>", ":grid<cr>",
+                    "c", "C", "r", "b", "n", "[", "]", "x", "u", "<C-r>", ":canvas 300x500<cr>", ":grid<cr>", ":rulers<cr>",
                     "<tab>", "a", "z", "J", "K", "R", "sky<cr>", ":layers<cr>"]
         var random = SplitMix(state: 2026_10_28)
         for run in 0..<300 {

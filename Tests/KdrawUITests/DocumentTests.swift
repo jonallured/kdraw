@@ -71,6 +71,6 @@ final class DocumentTests: XCTestCase {
         second.typeText("lllr")
         XCTAssertTrue((second.staticTexts["status line"].value as? String ?? "").hasPrefix("INSERT"))
         let first = kdraw.app.windows["Untitled"]
-        XCTAssertEqual(first.staticTexts["status line"].value as? String, "NORMAL  ·  cursor 200, 200")
+        XCTAssertEqual(first.staticTexts["status line"].value as? String, "NORMAL")
     }
 }

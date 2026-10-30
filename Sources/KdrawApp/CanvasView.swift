@@ -3,7 +3,6 @@ import KdrawKit
 
 final class CanvasView: NSView, NSMenuItemValidation {
     unowned let document: DrawingDocument
-    static let margin = 20.0
     let help = NSTextField(labelWithString: Help.text)
 
     init(document: DrawingDocument) {
@@ -30,11 +29,6 @@ final class CanvasView: NSView, NSMenuItemValidation {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
-    var scale: Double {
-        let drawing = editor.screenDrawing
-        return max(0.01, min((bounds.width - 2 * Self.margin) / drawing.width, (bounds.height - 2 * Self.margin) / drawing.height))
-    }
-
     func refresh() {
         help.isHidden = !editor.showsHelp
         needsDisplay = true
@@ -45,12 +39,14 @@ final class CanvasView: NSView, NSMenuItemValidation {
         let theme = Theme(defaults: .standard)
         context.setFillColor(theme.background.cgColor)
         context.fill(bounds)
-        let drawing = editor.screenDrawing, scale = scale
+        let drawing = editor.screenDrawing
+        let frame = Rulers.frame(of: drawing, in: bounds, rulers: editor.showsRulers), scale = frame.width / drawing.width
         context.saveGState()
-        context.translateBy(x: (bounds.width - drawing.width * scale) / 2, y: (bounds.height - drawing.height * scale) / 2)
+        context.translateBy(x: frame.minX, y: frame.minY)
         context.scaleBy(x: scale, y: scale)
         Overlay.draw(editor, theme: theme, in: context, unit: 1 / scale)
         context.restoreGState()
+        if editor.showsRulers { Rulers.draw(cursor: editor.cursor, of: drawing, at: frame, in: bounds, theme: theme, in: context) }
     }
 
     override func keyDown(with event: NSEvent) {

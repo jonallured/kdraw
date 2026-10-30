@@ -6,7 +6,7 @@ struct DuplicateTests {
         let editor = Editor().type("r<esc>d")
         #expect(editor.mode == .insert && editor.insert?.index == nil && editor.insert?.tool == .move)
         #expect(editor.insert?.shape == Shape(.rectangle, center: Point(210, 210), width: 100, height: 60))
-        #expect(editor.status == "INSERT move  ·  cursor 210, 210  ·  rectangle 100×60 at 210, 210")
+        #expect(editor.cursor == Point(210, 210) && editor.status == "INSERT move  ·  rectangle 100×60 at 210, 210")
     }
 
     @Test func theCopyIsOneAddChangeAndKeepsEverythingButWhereItIs() {

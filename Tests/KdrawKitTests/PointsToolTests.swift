@@ -8,7 +8,7 @@ struct PointsToolTests {
         #expect(curve?.points.map(\.at) == [Point(150, 170), Point(250, 170), Point(250, 230), Point(150, 230)])
         #expect(curve?.points.allSatisfy(\.corner) == true && curve?.closed == true)
         #expect(editor.insert?.tool == .points && editor.cursor == Point(150, 170))
-        #expect(editor.status == "INSERT points  ·  cursor 150, 170  ·  curve 100×60 at 200, 200  ·  point 1 of 4 corner  ·  Hobby")
+        #expect(editor.status == "INSERT points  ·  curve 100×60 at 200, 200  ·  point 1 of 4 corner  ·  Hobby")
     }
 
     @Test func pTurnsAnOvalIntoFourSmoothPointsDrawnAsTheSameCircle() {

@@ -32,6 +32,7 @@ public final class Editor {
     public private(set) var insert: InsertSession?
     public private(set) var commandText = ""
     public private(set) var showsGrid = true
+    public private(set) var showsRulers = true
     public private(set) var showsHelp = false
     public private(set) var showsLayers = false
     public private(set) var currentLayer = 0
@@ -431,6 +432,7 @@ public final class Editor {
         switch command {
         case .help: showsHelp = true
         case .grid: showsGrid.toggle()
+        case .rulers: showsRulers.toggle()
         case .layers:
             showsLayers.toggle()
             if !showsLayers && mode == .layers { mode = .normal }
@@ -460,7 +462,7 @@ public final class Editor {
     }
 
     public var status: String {
-        var parts = [mode.name, "cursor \(Editor.number(cursor.x)), \(Editor.number(cursor.y))"]
+        var parts = [mode.name]
         if let insert {
             parts[0] += " \(insert.choosingColor.map { $0 ? "fill" : "outline" } ?? insert.tool.rawValue)"
             parts.append(Editor.describe(insert.shape))

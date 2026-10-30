@@ -15,7 +15,7 @@ struct InsertModeTests {
         let editor = Editor().type("llr")
         #expect(editor.mode == .insert)
         #expect(editor.insert?.shape == Shape(.rectangle, center: Point(220, 200), width: 100, height: 60))
-        #expect(editor.status == "INSERT move  ·  cursor 220, 200  ·  rectangle 100×60 at 220, 200")
+        #expect(editor.status == "INSERT move  ·  rectangle 100×60 at 220, 200")
     }
 
     @Test func eachShapeCanBeAdded() {

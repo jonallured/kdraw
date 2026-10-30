@@ -46,7 +46,7 @@ struct LayersModeTests {
     @Test func tabOpensLayersModeAndTheDrawer() {
         let editor = Editor().type("<tab>")
         #expect(editor.mode == .layers && editor.showsLayers)
-        #expect(editor.status == "LAYERS  ·  cursor 200, 200  ·  Layer 1")
+        #expect(editor.status == "LAYERS  ·  Layer 1")
         editor.type("<esc>")
         #expect(editor.mode == .normal && editor.showsLayers)
         #expect(Editor().type("<tab><tab>").mode == .normal)

@@ -22,8 +22,8 @@ struct NormalModeTests {
         #expect(editor.cursor == Point(0, 200))
     }
 
-    @Test func theStatusLineShowsTheMode() {
-        #expect(Editor().status == "NORMAL  ·  cursor 200, 200")
+    @Test func theStatusLineShowsTheModeButNotTheCursor() {
+        #expect(Editor().status == "NORMAL")
     }
 
     @Test func aKeyWithNoUseSaysSo() {
