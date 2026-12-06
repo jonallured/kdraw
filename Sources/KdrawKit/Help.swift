@@ -11,6 +11,7 @@ public enum Help {
         ]),
         ("INSERT", [
             ("m s t", "h j k l move, resize or turn"),
+            ("r", "corner radius: h l round a rectangle's corners"),
             ("p", "points: h j k l move a point of the curve"),
             ("n N", "next, previous point"),
             ("v", "corner or smooth point"),

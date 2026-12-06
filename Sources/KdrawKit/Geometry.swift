@@ -44,7 +44,9 @@ extension Shape {
         let local = point.turned(by: -rotation, about: center) - center
         switch kind {
         case .rectangle:
-            return abs(local.x) <= width / 2 + reach && abs(local.y) <= height / 2 + reach
+            let r = min(radius, largestRadius)
+            let outside = Point(max(abs(local.x) - width / 2 + r, 0), max(abs(local.y) - height / 2 + r, 0))
+            return outside.length <= r + reach
         case .oval:
             let a = width / 2 + reach, b = height / 2 + reach
             return (local.x * local.x) / (a * a) + (local.y * local.y) / (b * b) <= 1
@@ -70,6 +72,15 @@ extension Shape {
         var shape = self
         shape.width = max(1, width + dw).roundedToThousandths
         if kind != .line { shape.height = max(1, height + dh).roundedToThousandths }
+        shape.radius = min(radius, shape.largestRadius)
+        return shape
+    }
+
+    public var largestRadius: Double { kind == .rectangle ? min(width, height) / 2 : 0 }
+
+    public func rounded(by change: Double) -> Shape {
+        var shape = self
+        shape.radius = min(max(0, radius + change), largestRadius).roundedToThousandths
         return shape
     }
 
@@ -106,7 +117,10 @@ extension Shape {
         case .line:
             return Shape(Curve([CurvePoint(ends.0.rounded), CurvePoint(ends.1.rounded)], closed: false), style: style)
         case .rectangle:
-            return Shape(Curve(corners.map { CurvePoint($0.rounded, corner: true) }, closed: true), style: style)
+            guard radius > 0 else {
+                return Shape(Curve(corners.map { CurvePoint($0.rounded, corner: true) }, closed: true), style: style)
+            }
+            return Shape(Curve(roundedCorners, closed: true), style: style)
         case .oval:
             let w = width / 2, h = height / 2
             let points = [Point(w, 0), Point(0, h), Point(-w, 0), Point(0, -h)].map {
@@ -114,6 +128,35 @@ extension Shape {
             }
             return Shape(Curve(points, closed: true), style: style)
         }
+    }
+}
+
+extension Shape {
+    var roundedCorners: [CurvePoint] {
+        let r = min(radius, largestRadius), w = width / 2, h = height / 2, bend = r * (1 - 0.5.squareRoot())
+        let local: [CurvePoint] = [
+            CurvePoint(Point(-w, -h + r), corner: true), CurvePoint(Point(-w + bend, -h + bend)),
+            CurvePoint(Point(-w + r, -h), corner: true),
+            CurvePoint(Point(w - r, -h), corner: true), CurvePoint(Point(w - bend, -h + bend)),
+            CurvePoint(Point(w, -h + r), corner: true),
+            CurvePoint(Point(w, h - r), corner: true), CurvePoint(Point(w - bend, h - bend)),
+            CurvePoint(Point(w - r, h), corner: true),
+            CurvePoint(Point(-w + r, h), corner: true), CurvePoint(Point(-w + bend, h - bend)),
+            CurvePoint(Point(-w, h - r), corner: true),
+        ]
+        var points = local.map { CurvePoint((center + $0.at).turned(by: rotation, about: center).rounded, corner: $0.corner) }
+        var index = 0
+        while index < points.count && points.count > 3 {
+            let next = (index + 1) % points.count
+            if points[index].at == points[next].at {
+                points[index].corner = false
+                points.remove(at: next)
+                if next < index { index -= 1 }
+            } else {
+                index += 1
+            }
+        }
+        return points
     }
 }
 

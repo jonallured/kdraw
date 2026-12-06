@@ -76,6 +76,7 @@ public enum Format {
             object["size"] = [shape.width, shape.height]
             object["fill"] = color(shape.style.fill)
         }
+        if shape.radius > 0 { object["radius"] = shape.radius }
         return object
     }
 
@@ -149,7 +150,8 @@ public enum Format {
         }
         if kind == .curve { return try curve(from: fields) }
         let common = ["type", "center", "rotation", "stroke", "strokeWidth"]
-        try fields.allow(Set(common + (kind == .line ? ["length"] : ["size", "fill"])))
+        let rounded = kind == .rectangle && fields.values["radius"] != nil
+        try fields.allow(Set(common + (kind == .line ? ["length"] : ["size", "fill"]) + (rounded ? ["radius"] : [])))
         let center = try fields.pair("center")
         let size = kind == .line ? Point(try fields.number("length"), 0) : try fields.pair("size")
         guard size.x >= 0, size.y >= 0 else { throw fields.error(kind == .line ? "length" : "size", "can't be negative") }
@@ -157,7 +159,10 @@ public enum Format {
         guard width >= 0 else { throw fields.error("strokeWidth", "can't be negative") }
         let style = Style(fill: kind == .line ? nil : try fields.color("fill"), stroke: try fields.color("stroke"),
                           strokeWidth: width)
-        return Shape(kind, center: center, width: size.x, height: size.y, rotation: try fields.number("rotation"), style: style)
+        let radius = rounded ? try fields.number("radius") : 0
+        guard radius >= 0 else { throw fields.error("radius", "can't be negative") }
+        return Shape(kind, center: center, width: size.x, height: size.y, rotation: try fields.number("rotation"),
+                     radius: radius, style: style)
     }
 
     static func curve(from fields: Fields) throws(FormatError) -> Shape {

@@ -6,6 +6,7 @@ struct FormatTests {
     let shapes = [
         Shape(.rectangle, center: Point(100, 80), width: 40, height: 20, rotation: 15,
               style: Style(fill: Color(hex: "#d0021b"), stroke: nil, strokeWidth: 3)),
+        Shape(.rectangle, center: Point(150, 80), width: 40, height: 20, radius: 6.5),
         Shape(.oval, center: Point(50.5, 60), width: 30, height: 10, style: Style(fill: Color(hex: "#4a90d980"))),
         Shape(.line, center: Point(200, 200), width: 100, rotation: -30, style: Style(strokeWidth: 2)),
         Shape(Curve([CurvePoint(Point(10, 10), corner: true), CurvePoint(Point(50, 0)), CurvePoint(Point(90, 10.5))],
@@ -38,7 +39,7 @@ struct FormatTests {
         #expect(Set(drawing.keys) == ["version", "canvas", "layers"])
         let changes = try #require(JSONSerialization.jsonObject(with: files["changes.json"]!) as? [String: Any])
         #expect(Set(changes.keys) == ["version", "history"])
-        #expect((changes["history"] as? [Any])?.count == 16)
+        #expect((changes["history"] as? [Any])?.count == 17)
     }
 
     @Test func otherFilesInADocumentAreIgnored() throws {
@@ -88,6 +89,11 @@ struct FormatTests {
          #"changes.json: history[0].add.shape.type: "star" isn't a shape: line, rectangle, oval, curve"#),
         (drawing, #"{"version": 2, "history": [{"add": "# + rectangle + "}]}",
          "changes.json: history[0].add.center: unknown key"),
+        (drawing, #"{"version": 2, "history": [{"add": {"layer": 0, "shape": "# + rectangle.dropLast() + #", "radius": -1}}}]}"#,
+         "changes.json: history[0].add.shape.radius: can't be negative"),
+        (drawing, #"{"version": 2, "history": [{"add": {"layer": 0, "shape": "#
+            + rectangle.replacingOccurrences(of: "rectangle", with: "oval").dropLast() + #", "radius": 1}}}]}"#,
+         "changes.json: history[0].add.shape.radius: unknown key"),
         (drawing, curve(twoPoints + #", "closed": true, "method": "hobby", "fill": "none", "stroke": "none", "strokeWidth": 1"#),
          "changes.json: history[0].add.shape.points: a closed curve needs at least 3"),
         (drawing, curve(twoPoints + #", "closed": false, "method": "bezier", "stroke": "none", "strokeWidth": 1"#),

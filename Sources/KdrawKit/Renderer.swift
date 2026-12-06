@@ -35,7 +35,14 @@ public enum Renderer {
             let rect = CGRect(x: -shape.width / 2, y: -shape.height / 2, width: shape.width, height: shape.height)
             let transform = CGAffineTransform(translationX: shape.center.x, y: shape.center.y)
                 .rotated(by: shape.rotation * .pi / 180)
-            if shape.kind == .oval { path.addEllipse(in: rect, transform: transform) } else { path.addRect(rect, transform: transform) }
+            let radius = min(shape.radius, shape.largestRadius)
+            if shape.kind == .oval {
+                path.addEllipse(in: rect, transform: transform)
+            } else if radius > 0 {
+                path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius, transform: transform)
+            } else {
+                path.addRect(rect, transform: transform)
+            }
         case .curve:
             guard let curve = shape.curve, let first = curve.segments.first else { break }
             path.move(to: first.from.cgPoint)

@@ -15,6 +15,7 @@ What each key does, by mode. `:help` shows the same rows.
 ## Insert
 
 - m s t: h j k l move, resize or turn
+- r: corner radius: h l round a rectangle's corners
 - p: points: h j k l move a point of the curve
 - n N: next, previous point
 - v: corner or smooth point
@@ -54,11 +55,20 @@ it. Deleting a layer deletes its shapes, and a drawing always keeps one layer.
 Shapes can't be added to or changed on a hidden layer, and it isn't drawn or
 exported.
 
+`r` picks the corner radius tool on a rectangle: `l` rounds its corners 10
+more and `h` 10 less, or 1 with ⇧. The corners are quarter circles, and a
+radius can't be more than half the rectangle's shorter side, so the most it
+can be makes a stadium, or a circle from a square. Resizing keeps the radius,
+except where the rectangle gets too small for it.
+
 `p` turns the shape into a curve through points and picks the points tool. A
 rectangle becomes its four corners, an oval four smooth points on its sides,
-and a line an open curve through its ends; a curve stays as it is. kdraw draws
-the curve through the points, bending smoothly at a smooth point and
-changing direction freely at a corner. The selected point is filled in, a
+and a line an open curve through its ends; a curve stays as it is. A rectangle
+with rounded corners becomes twelve points: a corner where each arc meets a
+side and a smooth point halfway round each arc, and the curve through them
+stays within a thousandth of the arcs. kdraw draws the curve through the
+points, bending smoothly at a smooth point and changing direction freely at a
+corner. The selected point is filled in, a
 corner is a square and a smooth point a circle, and the cursor follows the
 selected point. `a` adds a point halfway along the curve to the next point, or
 beyond the end of an open curve, and `X` removes one, though a closed curve

@@ -100,16 +100,18 @@ public struct Shape: Equatable, Hashable, Sendable {
     public var width: Double
     public var height: Double
     public var rotation: Double
+    public var radius: Double = 0
     public var style: Style
     public private(set) var curve: Curve?
 
     public init(_ kind: ShapeKind, center: Point, width: Double, height: Double = 0,
-                rotation: Double = 0, style: Style = Style()) {
+                rotation: Double = 0, radius: Double = 0, style: Style = Style()) {
         self.kind = kind
         self.center = center
         self.width = width
         self.height = kind == .line ? 0 : height
         self.rotation = rotation
+        self.radius = kind == .rectangle ? radius : 0
         self.style = style
     }
 

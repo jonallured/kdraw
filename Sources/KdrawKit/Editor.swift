@@ -7,7 +7,7 @@ public enum Mode: String, CaseIterable, Sendable {
 }
 
 public enum Tool: String, CaseIterable, Sendable {
-    case color, outlineWidth = "outline width", resize, turn, move, delete, points, flip
+    case color, outlineWidth = "outline width", resize, turn, move, delete, points, flip, cornerRadius = "corner radius"
 }
 
 public enum Row: Equatable, Hashable, Sendable {
@@ -149,6 +149,12 @@ public final class Editor {
         case .char("m"): session.tool = .move
         case .char("s"): session.tool = .resize
         case .char("t"): session.tool = .turn
+        case .char("r"):
+            guard session.shape.kind == .rectangle else {
+                message = "r rounds a rectangle's corners"
+                break
+            }
+            session.tool = .cornerRadius
         case .char("p"):
             session.shape = session.shape.asCurve
             session.tool = .points
@@ -215,6 +221,12 @@ public final class Editor {
                 return
             }
             session.shape = session.shape.turned(by: step.x.magnitude == 10 ? (step.x > 0 ? 15 : -15) : step.x)
+        case .cornerRadius:
+            guard step.y == 0 else {
+                message = "h l round the corners less, more; j k do nothing here"
+                return
+            }
+            session.shape = session.shape.rounded(by: step.x)
         default:
             session.shape = session.shape.moved(by: step)
             cursor = clamped(session.shape.center)
@@ -497,7 +509,8 @@ public final class Editor {
     public static func describe(_ shape: Shape) -> String {
         let size = shape.kind == .line ? Editor.number(shape.width) : "\(Editor.number(shape.width))×\(Editor.number(shape.height))"
         let turned = shape.rotation == 0 ? "" : " turned \(Editor.number(shape.rotation))°"
-        return "\(shape.kind.rawValue) \(size) at \(Editor.number(shape.center.x)), \(Editor.number(shape.center.y))\(turned)"
+        let rounded = shape.radius == 0 ? "" : " corners \(Editor.number(shape.radius))"
+        return "\(shape.kind.rawValue) \(size) at \(Editor.number(shape.center.x)), \(Editor.number(shape.center.y))\(turned)\(rounded)"
     }
 
     static func number(_ value: Double) -> String {

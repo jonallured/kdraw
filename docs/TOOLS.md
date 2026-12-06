@@ -10,3 +10,4 @@ The tools insert mode has:
 - delete
 - points
 - flip
+- corner radius

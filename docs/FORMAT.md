@@ -70,7 +70,7 @@ refused.
 
 ## Shapes
 
-Every key is required, and no others are allowed.
+Every key is required, except `radius`, and no others are allowed.
 
 | key | for | value |
 |---|---|---|
@@ -79,6 +79,7 @@ Every key is required, and no others are allowed.
 | `size` | rectangle, oval | `[width, height]` before turning, each 0 or more |
 | `length` | line | 0 or more |
 | `rotation` | line, rectangle, oval | degrees clockwise about the center |
+| `radius` | rectangle | the corner radius, 0 or more; left out when the corners are square |
 | `points` | curve | the points the curve goes through, in order |
 | `closed` | curve | `true` if the last point joins back to the first |
 | `method` | curve | `hobby` or `catmullRom`: how the curve is drawn through its points |
