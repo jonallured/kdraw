@@ -15,6 +15,14 @@ struct Kdraw {
 
     var window: XCUIElement { app.windows.element(boundBy: 0) }
 
+    func titled(_ document: String) -> NSPredicate {
+        NSPredicate(format: "title IN %@", [document, "\(document).kdraw"])
+    }
+
+    func window(of document: String) -> XCUIElement {
+        app.windows.matching(titled(document)).firstMatch
+    }
+
     var status: String { window.staticTexts["status line"].value as? String ?? "" }
     var commandLine: String { window.staticTexts["command line"].value as? String ?? "" }
 
@@ -55,7 +63,7 @@ struct Kdraw {
     func save(as name: String) {
         command("s")
         saveSheet(naming: name)
-        XCTAssertTrue(app.windows["\(name).kdraw"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window(of: name).waitForExistence(timeout: 5))
     }
 
     func json(_ name: String, _ file: String) throws -> [String: Any] {

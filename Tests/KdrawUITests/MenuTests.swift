@@ -16,8 +16,9 @@ final class MenuTests: XCTestCase {
     @MainActor func testCommandModeIsNotInTheMacOSMenus() throws {
         let kdraw = try Kdraw()
         XCTAssertFalse(kdraw.app.menuBars.menuBarItems["Help"].exists)
+        let recent = Set(kdraw.menu("File", "Open Recent").menus.menuItems.allElementsBoundByIndex.map(\.title))
         let words = kdraw.app.menuBars.menuItems.allElementsBoundByIndex.map(\.title)
-            .filter { !$0.hasSuffix(".kdraw") }
+            .filter { !recent.contains($0) }
             .flatMap { $0.lowercased().split { !$0.isLetter } }
         for command in try Docs.list("COMMANDS.md") {
             XCTAssertFalse(words.contains { $0 == command }, command)
