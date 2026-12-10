@@ -26,7 +26,7 @@ final class DocumentTests: XCTestCase {
         kdraw.type("o")
         kdraw.escape()
         kdraw.command("w")
-        XCTAssertTrue(kdraw.app.windows["kept.kdraw"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(kdraw.window(of: "kept").waitForNonExistence(timeout: 5))
         XCTAssertEqual(try kdraw.shapes(in: "kept").map { $0["type"] as? String }, ["oval"])
     }
 
@@ -54,11 +54,11 @@ final class DocumentTests: XCTestCase {
         kdraw.escape()
         kdraw.save(as: name)
         kdraw.command("w")
-        XCTAssertTrue(kdraw.app.windows["\(name).kdraw"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(kdraw.window(of: name).waitForNonExistence(timeout: 5))
         kdraw.app.menuBars.menuBarItems["File"].click()
         kdraw.menu("File", "Open Recent").hover()
-        kdraw.menu("File", "Open Recent").menus.menuItems["\(name).kdraw"].click()
-        XCTAssertTrue(kdraw.app.windows["\(name).kdraw"].waitForExistence(timeout: 5))
+        kdraw.menu("File", "Open Recent").menus.menuItems.matching(kdraw.titled(name)).firstMatch.click()
+        XCTAssertTrue(kdraw.window(of: name).waitForExistence(timeout: 5))
         kdraw.type("i")
         XCTAssertTrue(kdraw.status.hasSuffix("rectangle 100×60 at 210, 200"), kdraw.status)
     }
